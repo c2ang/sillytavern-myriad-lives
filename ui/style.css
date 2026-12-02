@@ -48,12 +48,13 @@
 
 #myriad-lives-drawer {
   font-family: var(--font-family, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif);
-  color: var(--SmartThemeBodyColor, #e0e0e0);
-  background: var(--SmartThemeQuoteColor, rgba(20, 24, 33, 0.96));
-  border: 1px solid rgba(255, 126, 187, 0.25);
+  color: #edf1f7;
+  background: rgba(18, 22, 31, 0.97);
+  backdrop-filter: blur(12px);
+  border: 1px solid rgba(255, 126, 187, 0.3);
   border-radius: 12px;
   overflow: hidden;
-  box-shadow: 0 12px 48px rgba(0, 0, 0, 0.65);
+  box-shadow: 0 16px 48px rgba(0, 0, 0, 0.75);
 }
 
 .ml-container {
@@ -69,8 +70,8 @@
   align-items: center;
   justify-content: space-between;
   padding: 12px 18px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
-  background: rgba(0, 0, 0, 0.2);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(10, 13, 20, 0.7);
 }
 
 .ml-header h2 {
@@ -80,22 +81,22 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  color: #ff7ebb;
+  color: #ff8bc2;
 }
 
 .ml-nav-tabs {
   display: flex;
   gap: 6px;
   padding: 8px 16px;
-  background: rgba(0, 0, 0, 0.15);
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(12, 16, 24, 0.6);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
   overflow-x: auto;
 }
 
 .ml-tab-btn {
   background: transparent;
   border: none;
-  color: #aaa;
+  color: #b8c2d4;
   padding: 6px 14px;
   border-radius: 6px;
   cursor: pointer;
@@ -106,20 +107,21 @@
 }
 
 .ml-tab-btn:hover {
-  color: #fff;
-  background: rgba(255, 255, 255, 0.06);
+  color: #ffffff;
+  background: rgba(255, 255, 255, 0.1);
 }
 
 .ml-tab-btn.active {
-  color: #fff;
+  color: #ffffff;
   background: #e0407b;
-  box-shadow: 0 2px 8px rgba(224, 64, 123, 0.4);
+  box-shadow: 0 2px 8px rgba(224, 64, 123, 0.45);
 }
 
 .ml-tab-content {
   flex: 1;
   overflow-y: auto;
   padding: 16px;
+  background: rgba(20, 25, 36, 0.85);
 }
 
 .ml-section {
@@ -132,16 +134,17 @@
 
 /* Common UI Elements */
 .ml-card {
-  background: rgba(255, 255, 255, 0.04);
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(32, 39, 54, 0.9);
+  border: 1px solid rgba(255, 255, 255, 0.12);
   border-radius: 8px;
   padding: 14px;
   margin-bottom: 12px;
   transition: border-color 0.2s;
+  color: #e6ebf4;
 }
 
 .ml-card:hover {
-  border-color: rgba(255, 255, 255, 0.18);
+  border-color: rgba(255, 126, 187, 0.35);
 }
 
 .ml-btn {
@@ -230,14 +233,15 @@
 
 .ml-npc-card {
   position: relative;
-  background: rgba(255, 255, 255, 0.03);
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(34, 41, 58, 0.92);
+  border: 1px solid rgba(255, 255, 255, 0.14);
   border-radius: 10px;
   padding: 14px;
   display: flex;
   flex-direction: column;
   gap: 8px;
   transition: all 0.2s ease;
+  color: #edf1f7;
 }
 
 .ml-npc-card:hover {
@@ -379,12 +383,17 @@
 .ml-input, .ml-textarea, .ml-select {
   width: 100%;
   padding: 8px 12px;
-  background: rgba(0, 0, 0, 0.3);
-  border: 1px solid rgba(255, 255, 255, 0.15);
+  background: #131722;
+  border: 1px solid rgba(255, 255, 255, 0.2);
   border-radius: 6px;
-  color: #fff;
+  color: #f0f4f8;
   font-size: 0.88rem;
   box-sizing: border-box;
+}
+
+.ml-select option {
+  background: #181d2a;
+  color: #f0f4f8;
 }
 
 .ml-input:focus, .ml-textarea:focus, .ml-select:focus {
