@@ -14,17 +14,27 @@ let uiController = null;
 let messageTurnCount = 0;
 
 /**
+ * Resolve extension asset URL dynamically using import.meta.url
+ */
+function getAssetUrl(relativePath) {
+  try {
+    return new URL(relativePath, import.meta.url).href;
+  } catch (e) {
+    return `scripts/extensions/third-party/${MODULE_NAME}/${relativePath}`;
+  }
+}
+
+/**
  * Load external HTML template
  */
 async function loadHtmlTemplate() {
-  const extensionPath = `scripts/extensions/third-party/${MODULE_NAME}`;
   try {
-    const res = await fetch(`${extensionPath}/ui/panel.html`);
+    const res = await fetch(getAssetUrl('./ui/panel.html'));
     if (res.ok) {
       return await res.text();
     }
   } catch (e) {
-    console.warn('[MyriadLives] Fetch relative template failed, falling back:', e);
+    console.warn('[MyriadLives] Fetch template failed:', e);
   }
   return null;
 }
@@ -33,14 +43,13 @@ async function loadHtmlTemplate() {
  * Inject Stylesheet
  */
 function injectStyles() {
-  const extensionPath = `scripts/extensions/third-party/${MODULE_NAME}`;
   const linkId = 'myriad-lives-css';
   if (!document.getElementById(linkId)) {
     const link = document.createElement('link');
     link.id = linkId;
     link.rel = 'stylesheet';
     link.type = 'text/css';
-    link.href = `${extensionPath}/ui/style.css`;
+    link.href = getAssetUrl('./ui/style.css');
     document.head.appendChild(link);
   }
 }
