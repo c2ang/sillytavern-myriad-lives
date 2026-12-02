@@ -3,6 +3,8 @@
   "loading_order": 50,
   "requires": [],
   "optional": [],
+  "js": "index.js",
+  "css": "ui/style.css",
   "version": "1.0.0",
   "author": "c2ang",
   "description": "专为SillyTavern设计的女性NPC与世界观生态生成演化插件。支持硬性合规约束、多维因果链构建、防同质化检测、九维解耦关系罗盘与动态上下文注入。"
