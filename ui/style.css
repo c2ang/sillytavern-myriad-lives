@@ -1,0 +1,380 @@
+/**
+ * Myriad Lives (万象众生) - Extension Stylesheet
+ */
+
+#myriad-lives-drawer {
+  font-family: var(--font-family, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif);
+  color: var(--SmartThemeBodyColor, #e0e0e0);
+  background: var(--SmartThemeQuoteColor, rgba(20, 24, 33, 0.95));
+  border-radius: 8px;
+  overflow: hidden;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4);
+}
+
+.ml-container {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  max-height: 85vh;
+  box-sizing: border-box;
+}
+
+.ml-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 18px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(0, 0, 0, 0.2);
+}
+
+.ml-header h2 {
+  margin: 0;
+  font-size: 1.2rem;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #ff7ebb;
+}
+
+.ml-nav-tabs {
+  display: flex;
+  gap: 6px;
+  padding: 8px 16px;
+  background: rgba(0, 0, 0, 0.15);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  overflow-x: auto;
+}
+
+.ml-tab-btn {
+  background: transparent;
+  border: none;
+  color: #aaa;
+  padding: 6px 14px;
+  border-radius: 6px;
+  cursor: pointer;
+  font-size: 0.9rem;
+  font-weight: 500;
+  transition: all 0.2s ease;
+  white-space: nowrap;
+}
+
+.ml-tab-btn:hover {
+  color: #fff;
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.ml-tab-btn.active {
+  color: #fff;
+  background: #e0407b;
+  box-shadow: 0 2px 8px rgba(224, 64, 123, 0.4);
+}
+
+.ml-tab-content {
+  flex: 1;
+  overflow-y: auto;
+  padding: 16px;
+}
+
+.ml-section {
+  display: none;
+}
+
+.ml-section.active {
+  display: block;
+}
+
+/* Common UI Elements */
+.ml-card {
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 8px;
+  padding: 14px;
+  margin-bottom: 12px;
+  transition: border-color 0.2s;
+}
+
+.ml-card:hover {
+  border-color: rgba(255, 255, 255, 0.18);
+}
+
+.ml-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: #3a475d;
+  color: #fff;
+  border: none;
+  padding: 7px 14px;
+  border-radius: 6px;
+  cursor: pointer;
+  font-size: 0.88rem;
+  transition: background 0.2s, transform 0.1s;
+}
+
+.ml-btn:hover {
+  background: #4a5c78;
+}
+
+.ml-btn-primary {
+  background: #e0407b;
+}
+
+.ml-btn-primary:hover {
+  background: #ff5291;
+}
+
+.ml-btn-secondary {
+  background: #2a3342;
+}
+
+.ml-btn-danger {
+  background: #b73232;
+}
+
+.ml-btn-danger:hover {
+  background: #d63d3d;
+}
+
+.ml-btn-sm {
+  padding: 4px 8px;
+  font-size: 0.8rem;
+}
+
+.ml-tag {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 4px;
+  font-size: 0.75rem;
+  font-weight: 500;
+  margin: 2px 4px 2px 0;
+}
+
+.ml-tag-pink {
+  background: rgba(224, 64, 123, 0.2);
+  color: #ff8cb6;
+  border: 1px solid rgba(224, 64, 123, 0.3);
+}
+
+.ml-tag-blue {
+  background: rgba(64, 150, 224, 0.2);
+  color: #8cd0ff;
+  border: 1px solid rgba(64, 150, 224, 0.3);
+}
+
+.ml-tag-green {
+  background: rgba(64, 224, 128, 0.2);
+  color: #8cffc1;
+  border: 1px solid rgba(64, 224, 128, 0.3);
+}
+
+.ml-tag-yellow {
+  background: rgba(224, 180, 64, 0.2);
+  color: #ffe08c;
+  border: 1px solid rgba(224, 180, 64, 0.3);
+}
+
+/* NPC Grid */
+.ml-npc-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 14px;
+  margin-top: 12px;
+}
+
+.ml-npc-card {
+  position: relative;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 10px;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  transition: all 0.2s ease;
+}
+
+.ml-npc-card:hover {
+  border-color: #ff7ebb;
+  box-shadow: 0 4px 16px rgba(224, 64, 123, 0.15);
+  transform: translateY(-2px);
+}
+
+.ml-npc-card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+}
+
+.ml-npc-card-name {
+  font-size: 1.1rem;
+  font-weight: 600;
+  color: #fff;
+}
+
+.ml-npc-status-badge {
+  font-size: 0.72rem;
+  padding: 2px 6px;
+  border-radius: 4px;
+  text-transform: uppercase;
+}
+
+.ml-status-ready { background: #2e7d32; color: #fff; }
+.ml-status-introduced { background: #e0407b; color: #fff; }
+.ml-status-archived { background: #555; color: #ccc; }
+
+.ml-npc-brief {
+  font-size: 0.85rem;
+  color: #bbb;
+  line-height: 1.4;
+}
+
+/* Relationship Dimensions Radar/Sliders */
+.ml-dim-row {
+  display: flex;
+  align-items: center;
+  margin-bottom: 8px;
+  gap: 10px;
+}
+
+.ml-dim-label {
+  width: 90px;
+  font-size: 0.84rem;
+  color: #ccc;
+}
+
+.ml-dim-bar-wrap {
+  flex: 1;
+  height: 8px;
+  background: rgba(255, 255, 255, 0.1);
+  border-radius: 4px;
+  overflow: hidden;
+  position: relative;
+}
+
+.ml-dim-bar {
+  height: 100%;
+  background: linear-gradient(90deg, #ff7ebb, #e0407b);
+  border-radius: 4px;
+  transition: width 0.3s;
+}
+
+.ml-dim-val {
+  width: 32px;
+  text-align: right;
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: #ff8cb6;
+}
+
+/* Modals */
+.ml-modal-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(0, 0, 0, 0.75);
+  backdrop-filter: blur(4px);
+  z-index: 9999;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+}
+
+.ml-modal-box {
+  background: #1e2430;
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  border-radius: 12px;
+  width: 100%;
+  max-width: 680px;
+  max-height: 90vh;
+  display: flex;
+  flex-direction: column;
+  box-shadow: 0 12px 48px rgba(0, 0, 0, 0.6);
+  overflow: hidden;
+}
+
+.ml-modal-header {
+  padding: 14px 18px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.ml-modal-body {
+  padding: 18px;
+  overflow-y: auto;
+  flex: 1;
+}
+
+.ml-modal-footer {
+  padding: 12px 18px;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+.ml-form-group {
+  margin-bottom: 14px;
+}
+
+.ml-form-label {
+  display: block;
+  font-size: 0.85rem;
+  font-weight: 500;
+  color: #ddd;
+  margin-bottom: 5px;
+}
+
+.ml-input, .ml-textarea, .ml-select {
+  width: 100%;
+  padding: 8px 12px;
+  background: rgba(0, 0, 0, 0.3);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  border-radius: 6px;
+  color: #fff;
+  font-size: 0.88rem;
+  box-sizing: border-box;
+}
+
+.ml-input:focus, .ml-textarea:focus, .ml-select:focus {
+  border-color: #ff7ebb;
+  outline: none;
+}
+
+/* Candidate select cards */
+.ml-candidate-card {
+  border: 2px solid rgba(255, 255, 255, 0.1);
+  border-radius: 8px;
+  padding: 14px;
+  margin-bottom: 12px;
+  cursor: pointer;
+  transition: all 0.2s;
+  background: rgba(255, 255, 255, 0.02);
+}
+
+.ml-candidate-card:hover {
+  border-color: #ff7ebb;
+  background: rgba(224, 64, 123, 0.05);
+}
+
+.ml-candidate-card.selected {
+  border-color: #e0407b;
+  background: rgba(224, 64, 123, 0.12);
+}
+
+/* Diversity Warning Box */
+.ml-diversity-alert {
+  background: rgba(230, 81, 0, 0.15);
+  border: 1px solid rgba(230, 81, 0, 0.4);
+  color: #ffb74d;
+  padding: 10px 14px;
+  border-radius: 6px;
+  font-size: 0.85rem;
+  margin-bottom: 12px;
+}

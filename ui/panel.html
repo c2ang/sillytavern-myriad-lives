@@ -1,0 +1,159 @@
+<div id="myriad-lives-drawer" class="ml-container">
+  <div class="ml-header">
+    <h2>
+      <span style="font-size: 1.3rem;">🌸</span>
+      <span>万象众生 (Myriad Lives)</span>
+      <span style="font-size: 0.75rem; background: rgba(224,64,123,0.2); color: #ff8cb6; border: 1px solid rgba(224,64,123,0.4); padding: 2px 6px; border-radius: 4px; margin-left: 6px;">v1.0.0</span>
+    </h2>
+    <div style="display: flex; gap: 8px;">
+      <button id="ml-btn-refresh" class="ml-btn ml-btn-secondary ml-btn-sm" title="刷新数据">
+        <i class="fa-solid fa-rotate"></i> 刷新
+      </button>
+      <button id="ml-btn-close" class="ml-btn ml-btn-secondary ml-btn-sm" title="关闭面板">
+        <i class="fa-solid fa-xmark"></i>
+      </button>
+    </div>
+  </div>
+
+  <div class="ml-nav-tabs">
+    <button class="ml-tab-btn active" data-tab="world">🌍 世界观</button>
+    <button class="ml-tab-btn" data-tab="npcs">👥 女性人物谱系</button>
+    <button class="ml-tab-btn" data-tab="relationships">💖 关系罗盘</button>
+    <button class="ml-tab-btn" data-tab="events">📜 剧情纪事</button>
+    <button class="ml-tab-btn" data-tab="settings">⚙️ 设置与数据</button>
+  </div>
+
+  <div class="ml-tab-content">
+    <!-- 1. 世界观页面 -->
+    <div id="ml-tab-world" class="ml-section active">
+      <div class="ml-card" style="display: flex; justify-content: space-between; align-items: center;">
+        <div>
+          <h3 id="ml-world-title" style="margin: 0 0 6px 0; color: #fff;">未绑定世界观</h3>
+          <p id="ml-world-summary" style="margin: 0; font-size: 0.88rem; color: #aaa;">请点击右侧按钮，从当前酒馆角色卡或对话提取世界观设定。</p>
+        </div>
+        <button id="ml-btn-extract-world" class="ml-btn ml-btn-primary">
+          <i class="fa-solid fa-wand-magic-sparkles"></i> 提取/更新世界观
+        </button>
+      </div>
+
+      <div class="ml-card">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
+          <h4 style="margin: 0; color: #ddd;">世界客观事实库 (Facts)</h4>
+          <button id="ml-btn-add-fact" class="ml-btn ml-btn-secondary ml-btn-sm">+ 新增事实</button>
+        </div>
+        <div id="ml-facts-list">
+          <div style="color: #888; font-size: 0.85rem; text-align: center; padding: 20px;">暂无世界事实数据</div>
+        </div>
+      </div>
+
+      <div class="ml-card">
+        <h4 style="margin: 0 0 10px 0; color: #ddd;">世界制度与规则结构</h4>
+        <div id="ml-world-sections-grid" style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; font-size: 0.85rem;">
+          <!-- 动态填充各 section -->
+        </div>
+      </div>
+    </div>
+
+    <!-- 2. 女性人物谱系页面 -->
+    <div id="ml-tab-npcs" class="ml-section">
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
+        <div style="display: flex; gap: 8px; align-items: center;">
+          <span style="font-size: 0.9rem; color: #bbb;">筛选:</span>
+          <select id="ml-npc-filter-status" class="ml-select" style="width: auto; padding: 4px 8px;">
+            <option value="all">全部角色</option>
+            <option value="ready">待出场 (Ready)</option>
+            <option value="introduced">已登场 (Introduced)</option>
+            <option value="archived">已归档 (Archived)</option>
+          </select>
+        </div>
+        <div style="display: flex; gap: 8px;">
+          <button id="ml-btn-generate-wizard" class="ml-btn ml-btn-primary">
+            <i class="fa-solid fa-sparkles"></i> 创造新女性NPC (向导)
+          </button>
+        </div>
+      </div>
+
+      <div id="ml-npc-cards-container" class="ml-npc-grid">
+        <!-- 动态生成 NPC 卡片 -->
+      </div>
+    </div>
+
+    <!-- 3. 关系罗盘页面 -->
+    <div id="ml-tab-relationships" class="ml-section">
+      <div class="ml-card" style="display: flex; gap: 12px; align-items: center;">
+        <label class="ml-form-label" style="margin: 0;">选择人物:</label>
+        <select id="ml-rel-select-npc" class="ml-select" style="max-width: 240px;"></select>
+        <span id="ml-rel-current-label" class="ml-tag ml-tag-pink" style="margin-left: auto; font-size: 0.85rem;"></span>
+      </div>
+
+      <div class="ml-card">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px;">
+          <h4 style="margin: 0; color: #ddd;">多维人际心理罗盘 (0 - 100)</h4>
+          <span style="font-size: 0.78rem; color: #888;">好感度与信任/依恋/界限相互解耦独立推演</span>
+        </div>
+        <div id="ml-rel-sliders-container">
+          <!-- 动态渲染 9 维滑块 -->
+        </div>
+        <div style="text-align: right; margin-top: 10px;">
+          <button id="ml-btn-save-rel" class="ml-btn ml-btn-secondary ml-btn-sm">保存手动调整</button>
+        </div>
+      </div>
+
+      <div class="ml-card">
+        <h4 style="margin: 0 0 10px 0; color: #ddd;">关系与情感演变轨迹</h4>
+        <div id="ml-rel-history-list" style="font-size: 0.85rem; color: #bbb; max-height: 200px; overflow-y: auto;">
+          <!-- 动态填充演变历史 -->
+        </div>
+      </div>
+    </div>
+
+    <!-- 4. 剧情纪事页面 -->
+    <div id="ml-tab-events" class="ml-section">
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
+        <span style="font-size: 0.9rem; color: #aaa;">记录本世界中发生的关键互动与关系转折</span>
+        <button id="ml-btn-eval-turn" class="ml-btn ml-btn-primary ml-btn-sm">
+          <i class="fa-solid fa-play"></i> 评估最新对话并演变
+        </button>
+      </div>
+      <div id="ml-events-timeline">
+        <!-- 动态事件流 -->
+      </div>
+    </div>
+
+    <!-- 5. 设置与数据管理 -->
+    <div id="ml-tab-settings" class="ml-section">
+      <div class="ml-card">
+        <h4 style="margin: 0 0 12px 0; color: #ddd;">上下文动态注入设置</h4>
+        <div class="ml-form-group" style="display: flex; align-items: center; justify-content: space-between;">
+          <label class="ml-form-label" style="margin: 0;">启用人物上下文提示词动态注入</label>
+          <input type="checkbox" id="ml-setting-enable-inject" checked style="width: 20px; height: 20px;" />
+        </div>
+        <div class="ml-form-group" style="display: flex; align-items: center; justify-content: space-between;">
+          <label class="ml-form-label" style="margin: 0;">自动对话演化评估频率 (每 N 轮评估一次，0 为仅手动)</label>
+          <input type="number" id="ml-setting-turn-interval" class="ml-input" style="width: 80px;" min="0" max="20" value="3" />
+        </div>
+        <div class="ml-form-group" style="display: flex; align-items: center; justify-content: space-between;">
+          <label class="ml-form-label" style="margin: 0;">防同质化检测相似度警报阈值 (推荐 0.70)</label>
+          <input type="number" id="ml-setting-homogeneity-thresh" class="ml-input" style="width: 80px;" min="0.4" max="0.95" step="0.05" value="0.70" />
+        </div>
+      </div>
+
+      <div class="ml-card">
+        <h4 style="margin: 0 0 12px 0; color: #ddd;">数据备份与迁移</h4>
+        <p style="font-size: 0.85rem; color: #aaa; margin-bottom: 12px;">所有数据持久化保存在当前酒馆环境 IndexedDB 中，可完整导出为 JSON 文件进行备份或在不同环境间同步。</p>
+        <div style="display: flex; gap: 10px;">
+          <button id="ml-btn-export-data" class="ml-btn ml-btn-secondary">
+            <i class="fa-solid fa-download"></i> 导出完整数据 (JSON)
+          </button>
+          <label class="ml-btn ml-btn-secondary" style="cursor: pointer; margin: 0;">
+            <i class="fa-solid fa-upload"></i> 导入数据 (JSON)
+            <input type="file" id="ml-input-import-data" accept=".json" style="display: none;" />
+          </label>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 模态弹窗容器 (动态挂载) -->
+  <div id="ml-modal-root"></div>
+</div>

@@ -1,0 +1,73 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "world-event.schema.json",
+  "title": "WorldEvent",
+  "description": "万象众生 (Myriad Lives) 世界剧情事件记录",
+  "type": "object",
+  "required": [
+    "schemaVersion",
+    "eventId",
+    "worldId",
+    "eventType",
+    "title",
+    "description",
+    "timestamp"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "type": "integer",
+      "const": 1
+    },
+    "eventId": {
+      "type": "string",
+      "pattern": "^event_[a-zA-Z0-9_-]+$"
+    },
+    "worldId": { "type": "string" },
+    "eventType": {
+      "type": "string",
+      "enum": ["first_meeting", "conflict", "cooperation", "revelation", "intimacy_shift", "dialogue", "custom"]
+    },
+    "title": { "type": "string" },
+    "description": { "type": "string" },
+    "participants": {
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "location": { "type": "string" },
+    "timestamp": { "type": "string" },
+    "sourceMessageIds": {
+      "type": "array",
+      "items": { "type": ["string", "number"] }
+    },
+    "factsEstablished": {
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "relationshipImpacts": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "npcId": { "type": "string" },
+          "changes": { "type": "object" },
+          "reason": { "type": "string" }
+        }
+      }
+    },
+    "memoryImpacts": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "npcId": { "type": "string" },
+          "content": { "type": "string" },
+          "level": { "type": "string", "enum": ["longTerm", "midTerm", "shortTerm"] }
+        }
+      }
+    },
+    "confidence": {
+      "type": "string",
+      "enum": ["confirmed", "inferred", "draft"]
+    }
+  }
+}

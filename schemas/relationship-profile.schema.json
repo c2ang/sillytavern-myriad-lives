@@ -1,0 +1,79 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "relationship-profile.schema.json",
+  "title": "RelationshipProfile",
+  "description": "万象众生 (Myriad Lives) NPC 与 User 或其他 NPC 的多维关系档案",
+  "type": "object",
+  "required": [
+    "schemaVersion",
+    "relationshipId",
+    "worldId",
+    "npcId",
+    "otherParty",
+    "dimensions",
+    "relationshipLabel",
+    "updatedAt"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "type": "integer",
+      "const": 1
+    },
+    "relationshipId": {
+      "type": "string",
+      "pattern": "^rel_[a-zA-Z0-9_-]+$"
+    },
+    "worldId": { "type": "string" },
+    "npcId": { "type": "string" },
+    "otherParty": {
+      "type": "object",
+      "required": ["type", "id"],
+      "properties": {
+        "type": { "type": "string", "enum": ["user", "npc"] },
+        "id": { "type": "string" },
+        "name": { "type": "string" }
+      }
+    },
+    "dimensions": {
+      "type": "object",
+      "required": [
+        "affection",
+        "trust",
+        "respect",
+        "wariness",
+        "security",
+        "emotionalDependence",
+        "possessiveness",
+        "intimacyWillingness",
+        "exclusivity"
+      ],
+      "properties": {
+        "affection": { "type": "number", "minimum": 0, "maximum": 100 },
+        "trust": { "type": "number", "minimum": 0, "maximum": 100 },
+        "respect": { "type": "number", "minimum": 0, "maximum": 100 },
+        "wariness": { "type": "number", "minimum": 0, "maximum": 100 },
+        "security": { "type": "number", "minimum": 0, "maximum": 100 },
+        "emotionalDependence": { "type": "number", "minimum": 0, "maximum": 100 },
+        "possessiveness": { "type": "number", "minimum": 0, "maximum": 100 },
+        "intimacyWillingness": { "type": "number", "minimum": 0, "maximum": 100 },
+        "exclusivity": { "type": "number", "minimum": 0, "maximum": 100 }
+      }
+    },
+    "relationshipLabel": { "type": "string" },
+    "history": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["timestamp", "reason"],
+        "properties": {
+          "timestamp": { "type": "string" },
+          "eventId": { "type": "string" },
+          "dimensionChanges": { "type": "object" },
+          "reason": { "type": "string" }
+        }
+      }
+    },
+    "lastChangeReason": { "type": "string" },
+    "updatedAt": { "type": "string" }
+  }
+}

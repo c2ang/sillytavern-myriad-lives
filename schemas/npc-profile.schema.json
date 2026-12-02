@@ -1,0 +1,196 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "npc-profile.schema.json",
+  "title": "NPCProfile",
+  "description": "万象众生 (Myriad Lives) 女性 NPC 核心档案结构定义",
+  "type": "object",
+  "required": [
+    "schemaVersion",
+    "npcId",
+    "worldId",
+    "status",
+    "identity",
+    "appearance",
+    "worldContext",
+    "personality",
+    "desiresAndBoundaries",
+    "behavior",
+    "history",
+    "agency",
+    "knowledge",
+    "createdAt",
+    "updatedAt"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "type": "integer",
+      "const": 1
+    },
+    "npcId": {
+      "type": "string",
+      "pattern": "^npc_[a-zA-Z0-9_-]+$"
+    },
+    "worldId": {
+      "type": "string"
+    },
+    "status": {
+      "type": "string",
+      "enum": ["draft", "ready", "introduced", "inactive", "archived"]
+    },
+    "identity": {
+      "type": "object",
+      "required": ["name", "gender", "age", "occupation"],
+      "properties": {
+        "name": { "type": "string", "minLength": 1 },
+        "aliases": { "type": "array", "items": { "type": "string" } },
+        "gender": { "type": "string", "const": "female" },
+        "age": {
+          "type": "object",
+          "required": ["adultConfirmed"],
+          "properties": {
+            "value": { "type": ["number", "string", "null"] },
+            "unit": { "type": "string", "default": "years" },
+            "adultConfirmed": { "type": "boolean", "const": true },
+            "notes": { "type": "string" }
+          }
+        },
+        "species": { "type": "string" },
+        "speciesType": { "type": "string" },
+        "occupation": { "type": "string" },
+        "socialRole": { "type": "string" },
+        "factionIds": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "appearance": {
+      "type": "object",
+      "required": ["summary"],
+      "properties": {
+        "summary": { "type": "string" },
+        "features": { "type": "array", "items": { "type": "string" } },
+        "clothing": { "type": "string" },
+        "distinctiveMarks": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "worldContext": {
+      "type": "object",
+      "required": ["origin", "background"],
+      "properties": {
+        "origin": { "type": "string" },
+        "background": { "type": "string" },
+        "abilities": { "type": "array", "items": { "type": "string" } },
+        "knowledgeScope": { "type": "array", "items": { "type": "string" } },
+        "culturalTraits": { "type": "array", "items": { "type": "string" } },
+        "constraints": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "personality": {
+      "type": "object",
+      "required": ["traits", "values", "selfImage"],
+      "properties": {
+        "traits": { "type": "array", "items": { "type": "string" } },
+        "dimensions": {
+          "type": "object",
+          "properties": {
+            "extraversion": { "type": "number", "minimum": 0, "maximum": 100 },
+            "neuroticism": { "type": "number", "minimum": 0, "maximum": 100 },
+            "conscientiousness": { "type": "number", "minimum": 0, "maximum": 100 },
+            "agreeableness": { "type": "number", "minimum": 0, "maximum": 100 },
+            "openness": { "type": "number", "minimum": 0, "maximum": 100 }
+          }
+        },
+        "values": { "type": "array", "items": { "type": "string" } },
+        "strengths": { "type": "array", "items": { "type": "string" } },
+        "weaknesses": { "type": "array", "items": { "type": "string" } },
+        "defenseMechanisms": { "type": "array", "items": { "type": "string" } },
+        "contradictions": { "type": "array", "items": { "type": "string" } },
+        "selfImage": { "type": "string" },
+        "hiddenMotivations": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "desiresAndBoundaries": {
+      "type": "object",
+      "required": ["goals", "boundaries"],
+      "properties": {
+        "goals": { "type": "array", "items": { "type": "string" } },
+        "emotionalNeeds": { "type": "array", "items": { "type": "string" } },
+        "intimacyPreferences": { "type": "array", "items": { "type": "string" } },
+        "boundaries": {
+          "type": "object",
+          "required": ["refused"],
+          "properties": {
+            "willing": { "type": "array", "items": { "type": "string" } },
+            "conditional": { "type": "array", "items": { "type": "string" } },
+            "refused": { "type": "array", "items": { "type": "string" } }
+          }
+        },
+        "consentNotes": { "type": "string" }
+      }
+    },
+    "behavior": {
+      "type": "object",
+      "required": ["speechStyle"],
+      "properties": {
+        "speechStyle": { "type": "string" },
+        "vocabulary": { "type": "array", "items": { "type": "string" } },
+        "gestures": { "type": "array", "items": { "type": "string" } },
+        "emotionalExpression": { "type": "object" },
+        "reactionPatterns": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "trigger": { "type": "string" },
+              "immediateReaction": { "type": "string" },
+              "innerReaction": { "type": "string" }
+            }
+          }
+        }
+      }
+    },
+    "history": {
+      "type": "object",
+      "required": ["originStory"],
+      "properties": {
+        "originStory": { "type": "string" },
+        "formativeEvents": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "event": { "type": "string" },
+              "impactOnBelief": { "type": "string" },
+              "resultTrait": { "type": "string" }
+            }
+          }
+        },
+        "importantRelationships": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "agency": {
+      "type": "object",
+      "required": ["shortTermGoals", "longTermGoals"],
+      "properties": {
+        "shortTermGoals": { "type": "array", "items": { "type": "string" } },
+        "longTermGoals": { "type": "array", "items": { "type": "string" } },
+        "plans": { "type": "array", "items": { "type": "string" } },
+        "secrets": { "type": "array", "items": { "type": "string" } },
+        "independentActivities": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "knowledge": {
+      "type": "object",
+      "properties": {
+        "knownFacts": { "type": "array", "items": { "type": "string" } },
+        "unknownFacts": { "type": "array", "items": { "type": "string" } },
+        "misbeliefs": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "relationshipIds": { "type": "array", "items": { "type": "string" } },
+    "memoryId": { "type": "string" },
+    "tags": { "type": "array", "items": { "type": "string" } },
+    "similarityFingerprint": { "type": "object" },
+    "createdAt": { "type": "string" },
+    "updatedAt": { "type": "string" },
+    "lastSeenAt": { "type": ["string", "null"] }
+  }
+}

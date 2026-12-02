@@ -1,0 +1,114 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "world-profile.schema.json",
+  "title": "WorldProfile",
+  "description": "万象众生 (Myriad Lives) 世界观档案结构定义",
+  "type": "object",
+  "required": [
+    "schemaVersion",
+    "worldId",
+    "binding",
+    "overview",
+    "sections",
+    "facts",
+    "createdAt",
+    "updatedAt"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "type": "integer",
+      "const": 1
+    },
+    "worldId": {
+      "type": "string",
+      "pattern": "^world_[a-zA-Z0-9_-]+$"
+    },
+    "binding": {
+      "type": "object",
+      "required": ["characterName"],
+      "properties": {
+        "chatId": { "type": ["string", "null"] },
+        "characterId": { "type": ["string", "number", "null"] },
+        "characterName": { "type": "string" },
+        "worldbookIds": {
+          "type": "array",
+          "items": { "type": "string" }
+        }
+      }
+    },
+    "overview": {
+      "type": "object",
+      "required": ["title", "summary"],
+      "properties": {
+        "title": { "type": "string" },
+        "genre": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "era": { "type": "string" },
+        "summary": { "type": "string" }
+      }
+    },
+    "sections": {
+      "type": "object",
+      "properties": {
+        "society": { "type": "array", "items": { "type": "string" } },
+        "species": { "type": "array", "items": { "type": "string" } },
+        "factions": { "type": "array", "items": { "type": "string" } },
+        "powerSystems": { "type": "array", "items": { "type": "string" } },
+        "geography": { "type": "array", "items": { "type": "string" } },
+        "culture": { "type": "array", "items": { "type": "string" } },
+        "technology": { "type": "array", "items": { "type": "string" } },
+        "lawsAndTaboos": { "type": "array", "items": { "type": "string" } },
+        "otherRules": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "facts": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["factId", "category", "content", "confidence", "lockedByUser"],
+        "properties": {
+          "factId": { "type": "string" },
+          "category": { "type": "string" },
+          "content": { "type": "string" },
+          "confidence": {
+            "type": "string",
+            "enum": ["confirmed", "inferred", "unknown", "contradictory"]
+          },
+          "source": {
+            "type": "object",
+            "properties": {
+              "type": { "type": "string", "enum": ["character_card", "worldbook", "chat", "user_edit", "inferred"] },
+              "sourceId": { "type": "string" },
+              "title": { "type": "string" }
+            }
+          },
+          "lockedByUser": { "type": "boolean" },
+          "updatedAt": { "type": "string" }
+        }
+      }
+    },
+    "conflicts": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "conflictId": { "type": "string" },
+          "description": { "type": "string" },
+          "sources": { "type": "array", "items": { "type": "string" } }
+        }
+      }
+    },
+    "userNotes": {
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "version": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "createdAt": { "type": "string" },
+    "updatedAt": { "type": "string" }
+  }
+}

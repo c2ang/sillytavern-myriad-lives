@@ -1,0 +1,19 @@
+{
+  "name": "sillytavern-myriad-lives",
+  "version": "1.0.0",
+  "description": "专为SillyTavern设计的女性NPC与世界观生态生成演化插件",
+  "main": "index.js",
+  "type": "module",
+  "scripts": {
+    "test": "node tests/test-suite.js"
+  },
+  "keywords": [
+    "sillytavern",
+    "sillytavern-extension",
+    "npc-generator",
+    "worldbuilding",
+    "character-creation"
+  ],
+  "author": "c2ang",
+  "license": "MIT"
+}
