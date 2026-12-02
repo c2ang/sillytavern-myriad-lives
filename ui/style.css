@@ -2,13 +2,58 @@
  * Myriad Lives (万象众生) - Extension Stylesheet
  */
 
+/* Floating Ball & Modal Container */
+#myriad-lives-floating-ball {
+  position: fixed;
+  right: 24px;
+  bottom: 90px;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #ff7ebb, #e0407b);
+  box-shadow: 0 4px 16px rgba(224, 64, 123, 0.5);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.5rem;
+  cursor: grab;
+  z-index: 9998;
+  user-select: none;
+  touch-action: none;
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+  border: 2px solid rgba(255, 255, 255, 0.35);
+}
+
+#myriad-lives-floating-ball:hover {
+  transform: scale(1.08);
+  box-shadow: 0 6px 22px rgba(224, 64, 123, 0.7);
+}
+
+#myriad-lives-floating-ball:active {
+  cursor: grabbing;
+  transform: scale(0.96);
+}
+
+#myriad-lives-container {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 92vw;
+  max-width: 920px;
+  max-height: 86vh;
+  z-index: 9995;
+  display: none;
+}
+
 #myriad-lives-drawer {
   font-family: var(--font-family, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif);
   color: var(--SmartThemeBodyColor, #e0e0e0);
-  background: var(--SmartThemeQuoteColor, rgba(20, 24, 33, 0.95));
-  border-radius: 8px;
+  background: var(--SmartThemeQuoteColor, rgba(20, 24, 33, 0.96));
+  border: 1px solid rgba(255, 126, 187, 0.25);
+  border-radius: 12px;
   overflow: hidden;
-  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4);
+  box-shadow: 0 12px 48px rgba(0, 0, 0, 0.65);
 }
 
 .ml-container {

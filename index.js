@@ -60,10 +60,11 @@ jQuery(async () => {
     // 2. Inject CSS
     injectStyles();
 
-    // 3. Load UI Template & Mount into Extensions Drawer
+    // 3. Load UI Template & Mount as Floating Modal
     const templateHtml = await loadHtmlTemplate();
     const container = document.createElement('div');
     container.id = 'myriad-lives-container';
+    container.style.display = 'none';
 
     if (templateHtml) {
       container.innerHTML = templateHtml;
@@ -75,20 +76,14 @@ jQuery(async () => {
       </div>`;
     }
 
-    // Mount to SillyTavern Extensions Settings container
-    const extensionSettings = document.getElementById('extensions_settings');
-    if (extensionSettings) {
-      extensionSettings.appendChild(container);
-    } else {
-      // Fallback: append to body as floating drawer
-      document.body.appendChild(container);
-    }
+    document.body.appendChild(container);
 
     // Initialize UI Controller
     await uiController.init(container);
 
-    // Add Trigger button to Extensions drawer or navbar
-    addTriggerButton(container);
+    // Add Draggable Floating Ball & Extensions Settings shortcut
+    addFloatingBall(container);
+    addExtensionSettingsShortcut(container);
 
     // 4. Register Event Listeners
     registerEventListeners();
@@ -100,38 +95,137 @@ jQuery(async () => {
 });
 
 /**
- * Add a quick access button in SillyTavern UI
+ * Toggle panel visibility
  */
-function addTriggerButton(panelContainer) {
-  // Try adding button to top bar or extensions menu
-  const topBar = document.getElementById('top-bar') || document.querySelector('.drawer-content');
-  if (topBar && !document.getElementById('myriad-lives-nav-btn')) {
-    const btn = document.createElement('div');
-    btn.id = 'myriad-lives-nav-btn';
-    btn.className = 'menu_button';
-    btn.title = '万象众生 (NPC与世界观生成生态)';
-    btn.innerHTML = '<span style="font-size: 1.1rem;">🌸</span>';
-    btn.style.cursor = 'pointer';
-    btn.style.display = 'inline-flex';
-    btn.style.alignItems = 'center';
-    btn.style.justifyContent = 'center';
-
-    btn.addEventListener('click', () => {
-      if (panelContainer.style.display === 'none') {
-        panelContainer.style.display = 'block';
-        panelContainer.scrollIntoView({ behavior: 'smooth' });
-        uiController.refresh();
-      } else {
-        panelContainer.style.display = 'none';
-      }
-    });
-
-    topBar.appendChild(btn);
+function togglePanel(panelContainer) {
+  if (panelContainer.style.display === 'none' || !panelContainer.style.display) {
+    panelContainer.style.display = 'block';
+    uiController.refresh();
+  } else {
+    panelContainer.style.display = 'none';
   }
+}
+
+/**
+ * Add a draggable floating ball in SillyTavern UI
+ */
+function addFloatingBall(panelContainer) {
+  if (document.getElementById('myriad-lives-floating-ball')) return;
+
+  const ball = document.createElement('div');
+  ball.id = 'myriad-lives-floating-ball';
+  ball.title = '万象众生 (点击打开 / 长按拖拽)';
+  ball.innerHTML = '🌸';
+
+  // Restore saved position
+  try {
+    const savedPos = localStorage.getItem('MYRIAD_LIVES_BALL_POS');
+    if (savedPos) {
+      const { right, bottom } = JSON.parse(savedPos);
+      if (typeof right === 'number' && typeof bottom === 'number') {
+        ball.style.right = `${Math.max(8, Math.min(window.innerWidth - 56, right))}px`;
+        ball.style.bottom = `${Math.max(8, Math.min(window.innerHeight - 56, bottom))}px`;
+      }
+    }
+  } catch (e) { /* ignore */ }
+
+  let isDragging = false;
+  let hasMoved = false;
+  let startX = 0;
+  let startY = 0;
+  let startRight = 0;
+  let startBottom = 0;
+
+  const onPointerDown = (e) => {
+    isDragging = true;
+    hasMoved = false;
+    const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+    const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+    startX = clientX;
+    startY = clientY;
+    const rect = ball.getBoundingClientRect();
+    startRight = window.innerWidth - rect.right;
+    startBottom = window.innerHeight - rect.bottom;
+    ball.style.transition = 'none';
+  };
+
+  const onPointerMove = (e) => {
+    if (!isDragging) return;
+    const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+    const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+    const dx = clientX - startX;
+    const dy = clientY - startY;
+
+    if (Math.abs(dx) > 4 || Math.abs(dy) > 4) {
+      hasMoved = true;
+    }
+
+    if (hasMoved) {
+      const newRight = Math.max(8, Math.min(window.innerWidth - 56, startRight - dx));
+      const newBottom = Math.max(8, Math.min(window.innerHeight - 56, startBottom - dy));
+      ball.style.right = `${newRight}px`;
+      ball.style.bottom = `${newBottom}px`;
+    }
+  };
+
+  const onPointerUp = () => {
+    if (!isDragging) return;
+    isDragging = false;
+    ball.style.transition = 'transform 0.15s ease, box-shadow 0.15s ease';
+
+    if (hasMoved) {
+      try {
+        const rect = ball.getBoundingClientRect();
+        localStorage.setItem('MYRIAD_LIVES_BALL_POS', JSON.stringify({
+          right: window.innerWidth - rect.right,
+          bottom: window.innerHeight - rect.bottom,
+        }));
+      } catch (e) { /* ignore */ }
+    } else {
+      togglePanel(panelContainer);
+    }
+  };
+
+  ball.addEventListener('mousedown', onPointerDown);
+  window.addEventListener('mousemove', onPointerMove);
+  window.addEventListener('mouseup', onPointerUp);
+
+  ball.addEventListener('touchstart', onPointerDown, { passive: true });
+  window.addEventListener('touchmove', onPointerMove, { passive: true });
+  window.addEventListener('touchend', onPointerUp);
+
+  document.body.appendChild(ball);
 
   // Bind panel close button
   panelContainer.querySelector('#ml-btn-close')?.addEventListener('click', () => {
     panelContainer.style.display = 'none';
+  });
+}
+
+/**
+ * Add shortcut inside SillyTavern Extensions Settings drawer
+ */
+function addExtensionSettingsShortcut(panelContainer) {
+  const extensionSettings = document.getElementById('extensions_settings');
+  if (!extensionSettings || document.getElementById('myriad-lives-settings-shortcut')) return;
+
+  const wrapper = document.createElement('div');
+  wrapper.id = 'myriad-lives-settings-shortcut';
+  wrapper.className = 'inline-drawer';
+  wrapper.innerHTML = `
+    <div class="inline-drawer-toggle inline-drawer-header">
+      <b>🌸 万象众生 (Myriad Lives)</b>
+      <div class="inline-drawer-icon fa-solid fa-circle-chevron-down down"></div>
+    </div>
+    <div class="inline-drawer-content" style="padding: 10px;">
+      <button id="ml-open-from-settings" class="menu_button" style="width: 100%;">
+        打开万象众生控制面板
+      </button>
+    </div>
+  `;
+  extensionSettings.appendChild(wrapper);
+  wrapper.querySelector('#ml-open-from-settings')?.addEventListener('click', () => {
+    togglePanel(panelContainer);
   });
 }
 
