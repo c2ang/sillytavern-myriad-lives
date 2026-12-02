@@ -55,9 +55,10 @@ function injectStyles() {
 }
 
 /**
- * Main Extension Initialization
+ * Main Extension Initialization (Native DOM, no jQuery required for TauriTavern compatibility)
  */
-jQuery(async () => {
+async function initExtension() {
+  if (document.getElementById('myriad-lives-floating-ball')) return;
   console.log('[MyriadLives] Initializing extension...');
 
   try {
@@ -101,7 +102,15 @@ jQuery(async () => {
   } catch (err) {
     console.error('[MyriadLives] Initialization error:', err);
   }
-});
+}
+
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', () => {
+    initExtension();
+  });
+} else {
+  initExtension();
+}
 
 /**
  * Toggle panel visibility
@@ -242,14 +251,18 @@ function addExtensionSettingsShortcut(panelContainer) {
  * Register SillyTavern Events
  */
 function registerEventListeners() {
-  if (typeof eventSource === 'undefined') {
+  const stCtx = (typeof SillyTavern !== 'undefined' && SillyTavern.getContext) ? SillyTavern.getContext() : null;
+  const evSource = (typeof eventSource !== 'undefined' ? eventSource : null) || stCtx?.eventSource;
+  const evTypes = (typeof event_types !== 'undefined' ? event_types : null) || stCtx?.event_types;
+
+  if (!evSource) {
     console.warn('[MyriadLives] eventSource not found. Running in standalone mode.');
     return;
   }
 
   // 1. Chat Changed: switch world context
-  if (typeof event_types !== 'undefined' && event_types.CHAT_CHANGED) {
-    eventSource.on(event_types.CHAT_CHANGED, async () => {
+  if (evTypes && evTypes.CHAT_CHANGED) {
+    evSource.on(evTypes.CHAT_CHANGED, async () => {
       console.log('[MyriadLives] Chat changed, refreshing context...');
       messageTurnCount = 0;
       await uiController.refresh();
@@ -257,8 +270,8 @@ function registerEventListeners() {
   }
 
   // 2. Character Message Rendered: track turn evolution
-  if (typeof event_types !== 'undefined' && event_types.CHARACTER_MESSAGE_RENDERED) {
-    eventSource.on(event_types.CHARACTER_MESSAGE_RENDERED, async () => {
+  if (evTypes && evTypes.CHARACTER_MESSAGE_RENDERED) {
+    evSource.on(evTypes.CHARACTER_MESSAGE_RENDERED, async () => {
       messageTurnCount++;
       const interval = await storage.getSetting('turnInterval', 3);
       if (interval > 0 && messageTurnCount >= interval) {
@@ -279,8 +292,8 @@ function registerEventListeners() {
   }
 
   // 3. Prompt Generation Hook: inject active characters context
-  if (typeof event_types !== 'undefined' && event_types.GENERATE_BEFORE_COMBINE_PROMPTS) {
-    eventSource.on(event_types.GENERATE_BEFORE_COMBINE_PROMPTS, async (data) => {
+  if (evTypes && evTypes.GENERATE_BEFORE_COMBINE_PROMPTS) {
+    evSource.on(evTypes.GENERATE_BEFORE_COMBINE_PROMPTS, async (data) => {
       try {
         const enableInject = await storage.getSetting('enableInjection', true);
         if (!enableInject || !uiController.currentWorld) return;
