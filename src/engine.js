@@ -82,9 +82,19 @@ export class GenerationEngine {
     try {
       return JSON.parse(text);
     } catch (e) {
-      // Attempt common fixes: remove trailing commas
-      const cleaned = text.replace(/,\s*([\]}])/g, '$1');
-      return JSON.parse(cleaned);
+      // Attempt common fixes: remove trailing commas and unescaped newlines within strings
+      let cleaned = text.replace(/,\s*([\]}])/g, '$1');
+      // basic sanitization for broken string literals
+      cleaned = cleaned.replace(/[\u0000-\u001F]+/g, (match) => {
+        if (match.includes('\n') || match.includes('\r')) return '\\n';
+        return '';
+      });
+
+      try {
+        return JSON.parse(cleaned);
+      } catch (e2) {
+        throw new Error(`JSON 解析失败: ${e2.message}\n原始文本片段: ${text.substring(0, 100)}...`);
+      }
     }
   }
 
