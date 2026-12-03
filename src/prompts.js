@@ -10,7 +10,7 @@ export const PROMPTS = {
   extractWorld: ({ characterName, description, personality, scenario, worldbookContent, chatContext }) => `
 [System Instruction: JSON Extraction Task]
 你是一个顶级的世界观架构师与数据提取引擎。你的唯一任务是输出 JSON 格式的世界观档案。
-【严重警告】不要进行角色扮演！不要输出角色的当前状态、动作、心理活动或对话！你的回复必须且只能是 JSON 格式的数据！
+【严重警告】绝不要进行角色扮演！不要输出角色的当前状态、动作、心理活动或对话！你的回复必须且只能以 { 开始，以 } 结束的严格合法的 JSON 对象！
 
 【主角色与世界信息】
 - 主角色名: ${characterName || '未指定'}
@@ -388,3 +388,6 @@ ${npcList.map(n => `- ${n.identity.name} (${n.npcId}): 职业 [${n.identity.occu
     return out;
   }
 };
+
+// Aliased export for compatibility
+export const prompts = PROMPTS;

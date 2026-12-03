@@ -24,22 +24,30 @@ export class GenerationEngine {
 
     if (typeof SillyTavern !== 'undefined' && SillyTavern.getContext) {
       const context = SillyTavern.getContext();
-      if (context.generateQuietPrompt) {
+      const systemPrompt = options.systemPrompt || '你是一个专业的数据结构化提取与分析助手。必须严格输出符合要求的纯 JSON 对象，绝不要输出任何聊天对话、角色状态栏或扮演文本。';
+
+      // 1. 首选：使用 generateRaw 进行独立提示词生成（不带入角色卡的系统人设、越狱与聊天历史干扰）
+      if (typeof context.generateRaw === 'function') {
+        try {
+          const res = await context.generateRaw(prompt, systemPrompt, true, true);
+          if (res) return typeof res === 'string' ? res : (res.text || JSON.stringify(res));
+        } catch (e) {
+          console.warn('[MyriadLives] generateRaw 调用失败，降级尝试 generateQuietPrompt:', e);
+        }
+      }
+
+      // 2. 次选：generateQuietPrompt 降级
+      if (typeof context.generateQuietPrompt === 'function') {
         try {
           const res = await context.generateQuietPrompt(prompt, false, false);
           if (res) return typeof res === 'string' ? res : (res.text || JSON.stringify(res));
         } catch (e) {
-          console.warn('[MyriadLives] generateQuietPrompt failed, trying generateRaw:', e);
+          console.warn('[MyriadLives] generateQuietPrompt 调用失败:', e);
         }
-      }
-
-      if (context.generateRaw) {
-        const res = await context.generateRaw(prompt, null, false, false);
-        if (res) return typeof res === 'string' ? res : (res.text || JSON.stringify(res));
       }
     }
 
-    throw new Error('未检测到可用的酒馆大模型调用接口 (generateQuietPrompt / generateRaw)。请确认酒馆已连接API。');
+    throw new Error('未检测到可用的酒馆大模型调用接口 (generateRaw / generateQuietPrompt)。请确认酒馆已连接API。');
   }
 
   /**
@@ -50,13 +58,33 @@ export class GenerationEngine {
       throw new Error('LLM 返回内容为空');
     }
 
-    let text = rawText.trim();
-    // Extract ```json ... ``` or ``` ... ```
-    const codeBlockMatch = text.match(/```(?:json)?\s*([\s\S]*?)\s*```/i);
-    if (codeBlockMatch) {
-      text = codeBlockMatch[1].trim();
-    } else {
-      // Find the first { or [ and last } or ]
+    const text = rawText.trim();
+    let jsonString = null;
+
+    // 1. 优先提取明确标记为 ```json ... ``` 的代码块
+    const jsonBlockMatches = [...text.matchAll(/```json\s*([\s\S]*?)\s*```/gi)];
+    for (const match of jsonBlockMatches) {
+      const content = match[1].trim();
+      if (content.startsWith('{') || content.startsWith('[')) {
+        jsonString = content;
+        break;
+      }
+    }
+
+    // 2. 检查普通代码块 ``` ... ```，但必须确保内容真正以 { 或 [ 开头（排除角色的状态栏 - 状态 等非JSON块）
+    if (!jsonString) {
+      const genericBlockMatches = [...text.matchAll(/```\s*([\s\S]*?)\s*```/g)];
+      for (const match of genericBlockMatches) {
+        const content = match[1].trim();
+        if ((content.startsWith('{') && content.endsWith('}')) || (content.startsWith('[') && content.endsWith(']'))) {
+          jsonString = content;
+          break;
+        }
+      }
+    }
+
+    // 3. 扫描全文中最外层的 { ... } 或 [ ... ] 结构（跳过任何 markdown 前缀或状态栏）
+    if (!jsonString) {
       const firstCurly = text.indexOf('{');
       const firstSquare = text.indexOf('[');
       let startIdx = -1;
@@ -73,18 +101,21 @@ export class GenerationEngine {
       if (startIdx !== -1) {
         const lastIdx = text.lastIndexOf(endChar);
         if (lastIdx > startIdx) {
-          text = text.substring(startIdx, lastIdx + 1);
+          jsonString = text.substring(startIdx, lastIdx + 1);
         }
       }
     }
 
-    // Try standard JSON.parse
+    if (!jsonString) {
+      throw new Error(`模型未输出有效的 JSON 数据结构 (未找到以 { 或 [ 包裹的合法数据)。\n模型实际输出片段: ${text.substring(0, 150)}...`);
+    }
+
+    // 尝试标准 JSON.parse
     try {
-      return JSON.parse(text);
+      return JSON.parse(jsonString);
     } catch (e) {
-      // Attempt common fixes: remove trailing commas and unescaped newlines within strings
-      let cleaned = text.replace(/,\s*([\]}])/g, '$1');
-      // basic sanitization for broken string literals
+      // 容错修复：移除对象/数组末尾多余逗号，修复未转义换行符
+      let cleaned = jsonString.replace(/,\s*([\]}])/g, '$1');
       cleaned = cleaned.replace(/[\u0000-\u001F]+/g, (match) => {
         if (match.includes('\n') || match.includes('\r')) return '\\n';
         return '';
@@ -93,7 +124,7 @@ export class GenerationEngine {
       try {
         return JSON.parse(cleaned);
       } catch (e2) {
-        throw new Error(`JSON 解析失败: ${e2.message}\n原始文本片段: ${text.substring(0, 100)}...`);
+        throw new Error(`JSON 解析失败: ${e2.message}\n原始待解析文本片段: ${jsonString.substring(0, 120)}...`);
       }
     }
   }
