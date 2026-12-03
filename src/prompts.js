@@ -8,8 +8,9 @@ export const PROMPTS = {
    * World Extraction Prompt
    */
   extractWorld: ({ characterName, description, personality, scenario, worldbookContent, chatContext }) => `
-你是一个顶级的世界观架构师与叙事推演引擎。
-请分析以下角色设定卡、世界书以及对话历史，提取并构建一个高密度的世界观档案（World Profile）。
+[System Instruction: JSON Extraction Task]
+你是一个顶级的世界观架构师与数据提取引擎。你的唯一任务是输出 JSON 格式的世界观档案。
+【严重警告】不要进行角色扮演！不要输出角色的当前状态、动作、心理活动或对话！你的回复必须且只能是 JSON 格式的数据！
 
 【主角色与世界信息】
 - 主角色名: ${characterName || '未指定'}
@@ -24,7 +25,7 @@ ${chatContext || '无'}
 【提取要求】
 1. 梳理世界的时代背景、题材流派、社会结构、主要种族、派系阵营、力量/科技体系、地理环境与文化禁忌。
 2. 提取至少 5-10 条世界已知事实（Facts），标注置信度（confirmed=已确认, inferred=合理推断, contradictory=存在矛盾）。
-3. 必须输出严格合法的 JSON 对象，不添加任何额外闲聊或 markdown 包装以外的文字：
+3. 必须输出严格合法的 JSON 对象。不添加任何额外闲聊、角色状态描述或 markdown 包装以外的文字。你的回答必须且只能以 { 开始，以 } 结束：
 \`\`\`json
 {
   "overview": {
@@ -59,7 +60,10 @@ ${chatContext || '无'}
    * Stage 1: Generate 3 NPC Concept Candidates
    */
   generateCandidates: ({ world, existingNPCsSummary, userRequirements }) => `
-你是一个专注创作生动有深度角色的叙事专家。
+[System Instruction: JSON Output Task]
+你是一个专注创作生动有深度角色的叙事专家。你的唯一任务是输出 JSON 格式的 NPC 候选列表。
+【严重警告】绝不要进行角色扮演！不要输出角色的状态、对话、动作等扮演文本。你的回复必须且只能是 JSON 格式！
+
 你必须为当前世界观生成 3 位【成年女性】NPC 候选概念（骨架层）。
 
 【硬性约束 - 绝对不可违反】
@@ -108,7 +112,11 @@ ${userRequirements || '根据世界观合理推演，生成充满生活痕迹与
    * Stage 2: Deep Causal NPC Generation (Full Flesh and Bone)
    */
   generateFullNPC: ({ candidate, world, existingNPCs, diversityFeedback }) => `
-你是一个专业级人物编剧。请根据选定的候选概念，将其丰满为一个具有完整心理因果链、生活痕迹与自主能动性的【成年女性】NPC 完整档案。
+[System Instruction: JSON Output Task]
+你是一个专业级人物编剧。你的唯一任务是输出 JSON 格式的 NPC 档案。
+【严重警告】绝不要进行角色扮演！不要输出任何聊天、旁白、角色当前状态等与 JSON 结构无关的文本！
+
+请根据选定的候选概念，将其丰满为一个具有完整心理因果链、生活痕迹与自主能动性的【成年女性】NPC 完整档案。
 
 【硬性约束与合规警告】
 - 性别：必须为女性 (female)
@@ -230,7 +238,11 @@ ${diversityFeedback ? `【防同质化调整要求】\n${diversityFeedback}\n` :
    * Stage 3: Relationship & Memory Initialization
    */
   initRelationshipAndMemory: ({ npc, userName = '用户/主角', initialMeetingScenario }) => `
-你是一个人际心理学专家。请为新创建的女性 NPC [${npc.identity.name}] 与主角 [${userName}] 生成初遇状态下的关系档案与初识记忆。
+[System Instruction: JSON Output Task]
+你是一个人际心理学专家。你的任务是初始化关系数据并输出 JSON 格式。
+【严重警告】绝不要进行角色扮演！你的回答只能是合法的 JSON 对象。
+
+请为新创建的女性 NPC [${npc.identity.name}] 与主角 [${userName}] 生成初遇状态下的关系档案与初识记忆。
 
 【NPC 背景简要】
 - 姓名: ${npc.identity.name}
@@ -285,7 +297,10 @@ ${diversityFeedback ? `【防同质化调整要求】\n${diversityFeedback}\n` :
    * Dialogue Turn Evolution (Event & Relationship update)
    */
   evaluateChatTurn: ({ npcList, relationshipMap, recentMessages, userName = '用户' }) => `
-你是一个深刻洞察人性与人际张力的剧情分析器。
+[System Instruction: JSON Output Task]
+你是一个深刻洞察人性与人际张力的剧情分析器。你的任务是提取关系变动数据并以 JSON 格式输出。
+【严重警告】这只是一个数据分析请求！绝不要回复扮演文本！绝不要输出角色的动作、对话或心理活动！
+
 请分析最近发生的对话，判断场上活跃女性 NPC 的心理波动、关系变化与关键事件。
 
 【对话记录】
