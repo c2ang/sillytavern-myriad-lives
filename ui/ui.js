@@ -73,19 +73,23 @@ export class UIController {
     try {
       // Determine current character / world from SillyTavern context if available
       let charName = null;
+      let worldbookNames = [];
       if (typeof SillyTavern !== 'undefined' && SillyTavern.getContext) {
         const ctx = SillyTavern.getContext();
         const char = ctx.characters?.[ctx.characterId];
         if (char) charName = char.name;
+        // Optionally fetch active worldbooks if available in context
       }
+
+      this.currentWorld = null;
 
       if (charName) {
         this.currentWorld = await this.storage.getWorldByCharacter(charName);
       }
-      if (!this.currentWorld) {
-        const allWorlds = await this.storage.getAllWorlds();
-        if (allWorlds.length > 0) this.currentWorld = allWorlds[0];
-      }
+      
+      // If no world is strictly bound to this character, do NOT auto-load the first world
+      // This prevents Worlds from "bleeding" across different characters.
+      // Instead, we leave currentWorld as null, prompting the user to extract one.
 
       if (this.currentWorld) {
         this.currentNPCs = await this.storage.getNPCsByWorld(this.currentWorld.worldId);
