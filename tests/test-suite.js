@@ -184,6 +184,29 @@ async function runTests() {
   const injection = await engine.buildContextInjection('world_test_01');
   assert(injection.includes('万象众生 - 活跃人物上下文与即时心理状态') && injection.includes('薇尔莉特'), '动态上下文提示词注入构建成功');
 
+  // Test parseJSON robustness against [角色状态] status blocks and tool contamination
+  const noisyWithBracketTag = `<Status_block>\n<details><summary>[角色状态]</summary>\n\`\`\`\n- 洛神的状态\n- 当前行动：坐在条凳上\n\`\`\`\n</details>\n</Status_block>\n{"overview":{"title":"修仙界","summary":"测试"}}`;
+  const parsedFromNoisy = engine.parseJSON(noisyWithBracketTag);
+  assert(parsedFromNoisy?.overview?.title === '修仙界', 'parseJSON 成功跳过 [角色状态] 标签与非 JSON 代码块并提取出真实 JSON');
+
+  let pureRoleplayError = '';
+  try {
+    engine.parseJSON(`<Status_block><details><summary>[角色状态]</summary>\`\`\`\n- 洛神的状态\n\`\`\`</details></Status_block>`);
+  } catch (err) {
+    pureRoleplayError = err.message;
+  }
+  assert(pureRoleplayError.includes('角色扮演正文/状态栏而非 JSON 数据'), 'parseJSON 对纯角色扮演输出给出明确诊断提示而非 Unexpected token 角');
+
+  const dirtyPayload = {
+    model: 'gemini-3-flash-preview',
+    tools: [{ type: 'function', function: { name: 'dispatch_stream_payload' } }],
+    tool_choice: 'required',
+    custom_include_body: '{"tools":[]}',
+    messages: [{ role: 'user', content: 'old' }],
+  };
+  const cleanPayload = engine.sanitizeGeneratePayload(dirtyPayload, [{ role: 'system', content: 'sys' }, { role: 'user', content: 'usr' }]);
+  assert(!cleanPayload.tools && !cleanPayload.tool_choice && !cleanPayload.custom_include_body && cleanPayload.messages.length === 2, 'sanitizeGeneratePayload 成功剥离预设强制工具与自定义请求体污染');
+
   console.log('\n====================================================');
   console.log(`🎉 测试完成: 共执行 ${passed + failed} 个断言，通过: ${passed}，失败: ${failed}`);
   console.log('====================================================');

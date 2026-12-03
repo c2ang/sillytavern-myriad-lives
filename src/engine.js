@@ -15,7 +15,70 @@ export class GenerationEngine {
   }
 
   /**
-   * Helper: invoke SillyTavern LLM API or custom caller
+   * Helper: extract text content from OpenAI/Claude/Gemini backend response
+   */
+  extractTextFromBackendData(data) {
+    if (!data) return '';
+    if (typeof data === 'string') return data;
+    if (typeof data.content === 'string') return data.content;
+    if (typeof data.text === 'string') return data.text;
+    const msg = data?.choices?.[0]?.message;
+    if (msg) {
+      if (typeof msg.content === 'string' && msg.content.trim()) {
+        return msg.content;
+      }
+      if (Array.isArray(msg.content)) {
+        const joined = msg.content.map(part => (typeof part === 'string' ? part : (part?.text || ''))).join('');
+        if (joined.trim()) return joined;
+      }
+      // Fallback: if preset forced a tool call with JSON arguments or payload
+      if (Array.isArray(msg.tool_calls) && msg.tool_calls.length > 0) {
+        const arg = msg.tool_calls[0]?.function?.arguments;
+        if (typeof arg === 'string' && arg.trim()) return arg;
+      }
+    }
+    return '';
+  }
+
+  /**
+   * Helper: clean chat-completion generateData payload to remove character card,
+   * preset custom_include_body, and forced tool_choice/tools contamination.
+   */
+  sanitizeGeneratePayload(payload, messages) {
+    if (!payload || typeof payload !== 'object') return payload;
+    const UNSAFE_KEYS = [
+      'custom_include_body',
+      'custom_exclude_body',
+      'custom_include_headers',
+      'assistant_prefill',
+      'assistant_impersonation',
+      'continue_prefill',
+      'stop',
+      'logit_bias',
+      'user_name',
+      'char_name',
+      'group_names',
+      'tools',
+      'tool_choice',
+      'functions',
+      'function_call',
+      'json_schema',
+    ];
+    for (const key of UNSAFE_KEYS) {
+      delete payload[key];
+    }
+    payload.custom_prompt_post_processing = '';
+    payload.enable_web_search = false;
+    payload.request_images = false;
+    payload.enable_function_calling = false;
+    if (Array.isArray(messages) && messages.length > 0) {
+      payload.messages = messages.map(m => ({ role: m.role, content: String(m.content || '') }));
+    }
+    return payload;
+  }
+
+  /**
+   * Helper: invoke SillyTavern LLM API or custom caller with strict prompt isolation
    */
   async callLLM(prompt, options = {}) {
     if (this.customLLMCaller) {
@@ -24,30 +87,221 @@ export class GenerationEngine {
 
     if (typeof SillyTavern !== 'undefined' && SillyTavern.getContext) {
       const context = SillyTavern.getContext();
-      const systemPrompt = options.systemPrompt || '你是一个专业的数据结构化提取与分析助手。必须严格输出符合要求的纯 JSON 对象，绝不要输出任何聊天对话、角色状态栏或扮演文本。';
+      const systemPrompt = options.systemPrompt || '你是一个专业的数据结构化提取与分析助手。必须严格输出符合要求的纯 JSON 对象（以 { 开头，以 } 结尾），严禁输出任何角色扮演正文、状态栏（如 [角色状态]）或无关解释。';
+      const cleanMessages = [
+        { role: 'system', content: systemPrompt },
+        { role: 'user', content: prompt },
+      ];
 
-      // 1. 首选：使用 generateRaw 进行独立提示词生成（不带入角色卡的系统人设、越狱与聊天历史干扰）
-      if (typeof context.generateRaw === 'function') {
+      // 1. 首选：针对 chat-completions (openai/claude/custom 等主流后端) 直接构造干净的后端请求
+      // 彻底绕过角色卡人设、聊天历史以及预设中的 custom_include_body / dispatch_stream_payload 工具劫持
+      if (!context.mainApi || context.mainApi === 'openai') {
         try {
-          const res = await context.generateRaw(prompt, systemPrompt, true, true);
-          if (res) return typeof res === 'string' ? res : (res.text || JSON.stringify(res));
+          const main = await import('/scripts/openai.js');
+          if (main && typeof main.createGenerationParameters === 'function' && main.oai_settings) {
+            const model = typeof main.getChatCompletionModel === 'function'
+              ? main.getChatCompletionModel(main.oai_settings)
+              : undefined;
+            const result = await main.createGenerationParameters(main.oai_settings, model, 'quiet', cleanMessages);
+            const payload = this.sanitizeGeneratePayload({ ...(result?.generate_data || {}) }, cleanMessages);
+            payload.stream = false;
+
+            const headers = typeof context.getRequestHeaders === 'function'
+              ? context.getRequestHeaders()
+              : { 'Content-Type': 'application/json' };
+
+            const response = await fetch('/api/backends/chat-completions/generate', {
+              method: 'POST',
+              headers,
+              body: JSON.stringify(payload),
+            });
+
+            if (response.ok) {
+              const data = await response.json();
+              if (!data?.error) {
+                const text = this.extractTextFromBackendData(data);
+                if (text && text.trim()) {
+                  return text;
+                }
+              }
+            }
+          }
         } catch (e) {
-          console.warn('[MyriadLives] generateRaw 调用失败，降级尝试 generateQuietPrompt:', e);
+          console.warn('[MyriadLives] 独立后端直连调用失败，尝试 generateRaw 隔离调用:', e);
         }
       }
 
-      // 2. 次选：generateQuietPrompt 降级
-      if (typeof context.generateQuietPrompt === 'function') {
+      // 2. 次选：使用正确对象签名的 context.generateRaw({ prompt: cleanMessages }) 并挂载临时拦截器清洗参数
+      if (typeof context.generateRaw === 'function') {
+        let interceptor = null;
+        const eventType = context.eventTypes?.CHAT_COMPLETION_SETTINGS_READY;
+        if (eventType && context.eventSource?.on) {
+          interceptor = (generateData) => {
+            this.sanitizeGeneratePayload(generateData, cleanMessages);
+          };
+          context.eventSource.on(eventType, interceptor);
+        }
         try {
-          const res = await context.generateQuietPrompt(prompt, false, false);
+          const res = await context.generateRaw({
+            prompt: cleanMessages,
+            systemPrompt,
+            instructOverride: true,
+            quietToLoud: false,
+          });
+          if (res) {
+            const text = typeof res === 'string' ? res : (res.text || JSON.stringify(res));
+            if (text && text.trim()) return text;
+          }
+        } catch (e) {
+          console.warn('[MyriadLives] generateRaw({ prompt }) 调用失败，降级尝试 generateQuietPrompt:', e);
+        } finally {
+          if (interceptor && eventType) {
+            context.eventSource?.removeListener?.(eventType, interceptor);
+            context.eventSource?.off?.(eventType, interceptor);
+          }
+        }
+      }
+
+      // 3. 兜底：generateQuietPrompt 降级（同样挂载一次性参数净化拦截器）
+      if (typeof context.generateQuietPrompt === 'function') {
+        let interceptor = null;
+        const eventType = context.eventTypes?.CHAT_COMPLETION_SETTINGS_READY;
+        if (eventType && context.eventSource?.on) {
+          interceptor = (generateData) => {
+            this.sanitizeGeneratePayload(generateData, cleanMessages);
+          };
+          context.eventSource.on(eventType, interceptor);
+        }
+        try {
+          const res = await context.generateQuietPrompt({
+            quietPrompt: prompt,
+            quietToLoud: false,
+            skipWIAN: true,
+          });
           if (res) return typeof res === 'string' ? res : (res.text || JSON.stringify(res));
         } catch (e) {
-          console.warn('[MyriadLives] generateQuietPrompt 调用失败:', e);
+          try {
+            const res2 = await context.generateQuietPrompt(prompt, false, false);
+            if (res2) return typeof res2 === 'string' ? res2 : (res2.text || JSON.stringify(res2));
+          } catch (e2) {
+            console.warn('[MyriadLives] generateQuietPrompt 调用失败:', e2);
+          }
+        } finally {
+          if (interceptor && eventType) {
+            context.eventSource?.removeListener?.(eventType, interceptor);
+            context.eventSource?.off?.(eventType, interceptor);
+          }
         }
       }
     }
 
     throw new Error('未检测到可用的酒馆大模型调用接口 (generateRaw / generateQuietPrompt)。请确认酒馆已连接API。');
+  }
+
+  /**
+   * Helper: extract balanced JSON candidates ({...} or [...]) from arbitrary text,
+   * safely ignoring non-JSON brackets like [角色状态] or [场景说明].
+   */
+  extractBalancedJSONCandidates(text) {
+    const candidates = [];
+
+    // Scan for balanced { ... } objects first (all our prompts expect a JSON object)
+    for (let i = 0; i < text.length; i++) {
+      if (text[i] !== '{') continue;
+      // Quick check: a valid JSON object must have ':' and '"' inside
+      let depth = 0;
+      let inString = false;
+      let escape = false;
+      for (let j = i; j < text.length; j++) {
+        const ch = text[j];
+        if (escape) {
+          escape = false;
+          continue;
+        }
+        if (ch === '\\' && inString) {
+          escape = true;
+          continue;
+        }
+        if (ch === '"') {
+          inString = !inString;
+          continue;
+        }
+        if (!inString) {
+          if (ch === '{') depth++;
+          else if (ch === '}') {
+            depth--;
+            if (depth === 0) {
+              const sub = text.substring(i, j + 1);
+              if (sub.includes(':') && sub.includes('"')) {
+                candidates.push(sub);
+              }
+              break;
+            }
+          }
+        }
+      }
+    }
+
+    // Also scan for valid JSON arrays [ { ... } ] or [ "..." ] (ignoring [角色状态] tags)
+    for (let i = 0; i < text.length; i++) {
+      if (text[i] !== '[') continue;
+      const rest = text.slice(i + 1).trimStart();
+      if (!rest.startsWith('{') && !rest.startsWith('"') && !rest.startsWith('[')) {
+        continue; // Skip markdown/status tags like [角色状态]
+      }
+      let depth = 0;
+      let inString = false;
+      let escape = false;
+      for (let j = i; j < text.length; j++) {
+        const ch = text[j];
+        if (escape) {
+          escape = false;
+          continue;
+        }
+        if (ch === '\\' && inString) {
+          escape = true;
+          continue;
+        }
+        if (ch === '"') {
+          inString = !inString;
+          continue;
+        }
+        if (!inString) {
+          if (ch === '[') depth++;
+          else if (ch === ']') {
+            depth--;
+            if (depth === 0) {
+              candidates.push(text.substring(i, j + 1));
+              break;
+            }
+          }
+        }
+      }
+    }
+
+    return candidates;
+  }
+
+  /**
+   * Helper: try parsing a single JSON string with tolerant cleanup
+   */
+  tryParseSingleJSON(rawCandidate) {
+    if (!rawCandidate || typeof rawCandidate !== 'string') return null;
+    try {
+      return JSON.parse(rawCandidate);
+    } catch (_e) {
+      // 容错修复：移除对象/数组末尾多余逗号，修复字符串字面量中未转义的控制字符
+      let cleaned = rawCandidate.replace(/,\s*([\]}])/g, '$1');
+      cleaned = cleaned.replace(/[\u0000-\u001F]+/g, (match) => {
+        if (match.includes('\n') || match.includes('\r')) return '\n';
+        return '';
+      });
+      try {
+        return JSON.parse(cleaned);
+      } catch (_e2) {
+        return null;
+      }
+    }
   }
 
   /**
@@ -59,74 +313,46 @@ export class GenerationEngine {
     }
 
     const text = rawText.trim();
-    let jsonString = null;
 
-    // 1. 优先提取明确标记为 ```json ... ``` 的代码块
+    // 1. 优先尝试提取 ```json ... ``` 代码块
     const jsonBlockMatches = [...text.matchAll(/```json\s*([\s\S]*?)\s*```/gi)];
     for (const match of jsonBlockMatches) {
       const content = match[1].trim();
+      const parsed = this.tryParseSingleJSON(content);
+      if (parsed && typeof parsed === 'object') return parsed;
+    }
+
+    // 2. 尝试普通代码块 ``` ... ```（忽略非 JSON 状态块如 [角色状态] 或 - 状态列表）
+    const genericBlockMatches = [...text.matchAll(/```\s*([\s\S]*?)\s*```/g)];
+    for (const match of genericBlockMatches) {
+      const content = match[1].trim();
       if (content.startsWith('{') || content.startsWith('[')) {
-        jsonString = content;
-        break;
+        const parsed = this.tryParseSingleJSON(content);
+        if (parsed && typeof parsed === 'object') return parsed;
+      }
+      // 如果代码块内混合了前缀说明和 JSON，也在代码块内扫描平衡的 JSON
+      const innerCandidates = this.extractBalancedJSONCandidates(content);
+      for (const cand of innerCandidates) {
+        const parsed = this.tryParseSingleJSON(cand);
+        if (parsed && typeof parsed === 'object') return parsed;
       }
     }
 
-    // 2. 检查普通代码块 ``` ... ```，但必须确保内容真正以 { 或 [ 开头（排除角色的状态栏 - 状态 等非JSON块）
-    if (!jsonString) {
-      const genericBlockMatches = [...text.matchAll(/```\s*([\s\S]*?)\s*```/g)];
-      for (const match of genericBlockMatches) {
-        const content = match[1].trim();
-        if ((content.startsWith('{') && content.endsWith('}')) || (content.startsWith('[') && content.endsWith(']'))) {
-          jsonString = content;
-          break;
-        }
-      }
+    // 3. 在全文中扫描平衡的 { ... } 或合法 JSON 数组 [ { ... } ]（自动跳过 [角色状态] 等中文方括号标签）
+    const fullCandidates = this.extractBalancedJSONCandidates(text);
+    for (const cand of fullCandidates) {
+      const parsed = this.tryParseSingleJSON(cand);
+      if (parsed && typeof parsed === 'object') return parsed;
     }
 
-    // 3. 扫描全文中最外层的 { ... } 或 [ ... ] 结构（跳过任何 markdown 前缀或状态栏）
-    if (!jsonString) {
-      const firstCurly = text.indexOf('{');
-      const firstSquare = text.indexOf('[');
-      let startIdx = -1;
-      let endChar = '';
-
-      if (firstCurly !== -1 && (firstSquare === -1 || firstCurly < firstSquare)) {
-        startIdx = firstCurly;
-        endChar = '}';
-      } else if (firstSquare !== -1) {
-        startIdx = firstSquare;
-        endChar = ']';
-      }
-
-      if (startIdx !== -1) {
-        const lastIdx = text.lastIndexOf(endChar);
-        if (lastIdx > startIdx) {
-          jsonString = text.substring(startIdx, lastIdx + 1);
-        }
-      }
+    // 4. 诊断提示：识别是否是模型仍然输出了角色扮演状态栏而未输出 JSON
+    if (text.includes('<Status_block>') || text.includes('[角色状态]') || text.includes('当前行动：')) {
+      throw new Error(
+        `模型返回了角色扮演正文/状态栏而非 JSON 数据（可能受到了当前预设或角色卡格式强制指令的干扰）。请重试提取。\n模型输出片段: ${text.substring(0, 140)}...`
+      );
     }
 
-    if (!jsonString) {
-      throw new Error(`模型未输出有效的 JSON 数据结构 (未找到以 { 或 [ 包裹的合法数据)。\n模型实际输出片段: ${text.substring(0, 150)}...`);
-    }
-
-    // 尝试标准 JSON.parse
-    try {
-      return JSON.parse(jsonString);
-    } catch (e) {
-      // 容错修复：移除对象/数组末尾多余逗号，修复未转义换行符
-      let cleaned = jsonString.replace(/,\s*([\]}])/g, '$1');
-      cleaned = cleaned.replace(/[\u0000-\u001F]+/g, (match) => {
-        if (match.includes('\n') || match.includes('\r')) return '\\n';
-        return '';
-      });
-
-      try {
-        return JSON.parse(cleaned);
-      } catch (e2) {
-        throw new Error(`JSON 解析失败: ${e2.message}\n原始待解析文本片段: ${jsonString.substring(0, 120)}...`);
-      }
-    }
+    throw new Error(`模型未输出有效的 JSON 数据结构。\n原始待解析文本片段: ${text.substring(0, 140)}...`);
   }
 
   /**
