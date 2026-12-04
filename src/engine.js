@@ -577,6 +577,131 @@ export class GenerationEngine {
   }
 
   /**
+   * Sync already-appeared female characters from card & chat into an existing world's NPC list
+   */
+  async syncAppearedFemaleNPCs(worldId, { characterName, description, personality, scenario, chatContext }) {
+    const world = await this.storage.getWorld(worldId);
+    if (!world) throw new Error(`未找到世界观 [${worldId}]`);
+
+    const existingNPCs = await this.storage.getNPCsByWorld(worldId);
+    const existingNamesList = existingNPCs.map(n => (n.identity?.name || '').trim()).filter(Boolean);
+    const existingNamesLower = new Set(existingNamesList.map(n => n.toLowerCase()));
+
+    const prompt = PROMPTS.syncAppearedFemaleNPCs({
+      characterName,
+      description,
+      personality,
+      scenario,
+      chatContext,
+      existingNames: existingNamesList,
+    });
+
+    const raw = await this.callLLM(prompt, { taskType: '已出场女性角色扫描与同步' });
+    const parsed = this.parseJSON(raw);
+
+    const appearedChars = Array.isArray(parsed.appearedFemaleCharacters) ? parsed.appearedFemaleCharacters : [];
+    const registeredNPCs = [];
+
+    for (const ch of appearedChars) {
+      const charName = (ch?.name || '').trim();
+      if (!charName || existingNamesLower.has(charName.toLowerCase())) continue;
+      existingNamesLower.add(charName.toLowerCase());
+
+      const rawAge = typeof ch.age === 'number' ? ch.age : parseInt(ch.age, 10);
+      const safeAge = (!isNaN(rawAge) && rawAge >= 18) ? rawAge : 22;
+
+      const npcId = `npc_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
+      const npcProfile = {
+        schemaVersion: 1,
+        npcId,
+        worldId,
+        status: 'introduced',
+        identity: {
+          name: charName,
+          aliases: [],
+          gender: 'female',
+          age: {
+            value: safeAge,
+            unit: 'years',
+            adultConfirmed: true,
+            notes: '原卡/剧情已出场成年女性',
+          },
+          species: ch.species || '人类',
+          occupation: ch.occupation || '剧情人物',
+          socialRole: ch.occupation || '已出场角色',
+          factionIds: [],
+        },
+        appearance: {
+          summary: ch.appearance || '已在剧情中登场的女性角色',
+          features: [],
+          clothing: '',
+          distinctiveMarks: [],
+        },
+        worldContext: {
+          origin: world.overview?.title || '当前世界',
+          background: ch.background || '已在主角色卡或当前对话中出场',
+          abilities: [],
+          knowledgeScope: [],
+          culturalTraits: [],
+          constraints: [],
+        },
+        personality: {
+          traits: Array.isArray(ch.personalityTraits) && ch.personalityTraits.length > 0 ? ch.personalityTraits : ['独立', '鲜活'],
+          dimensions: { extraversion: 50, neuroticism: 45, conscientiousness: 60, agreeableness: 55, openness: 60 },
+          values: [],
+          strengths: [],
+          weaknesses: [],
+          defenseMechanisms: ['保持观察'],
+          contradictions: [],
+          selfImage: '',
+          hiddenMotivations: [],
+        },
+        desiresAndBoundaries: {
+          goals: [],
+          emotionalNeeds: [],
+          intimacyPreferences: [],
+          boundaries: { willing: [], conditional: [], refused: [] },
+          consentNotes: '',
+        },
+        behavior: {
+          speechStyle: '',
+          vocabulary: [],
+          gestures: [],
+          reactionPatterns: [],
+        },
+        history: {
+          originStory: ch.background || '原卡/剧情已出场角色',
+          formativeEvents: [],
+          importantRelationships: ch.firstImpression ? [ch.firstImpression] : [],
+        },
+        agency: {
+          shortTermGoals: [],
+          longTermGoals: [],
+          plans: [],
+          secrets: [],
+          independentActivities: [],
+        },
+        knowledge: {
+          knownFacts: [],
+          unknownFacts: [],
+          misbeliefs: [],
+        },
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+        lastSeenAt: new Date().toISOString(),
+      };
+
+      await this.storage.saveNPC(npcProfile);
+      registeredNPCs.push(npcProfile);
+    }
+
+    return {
+      added: registeredNPCs,
+      totalScanned: appearedChars.length,
+    };
+  }
+
+  /**
    * Stage 1: Generate 3 NPC concept candidates
    */
   async generateCandidates(worldId, userRequirements = '') {

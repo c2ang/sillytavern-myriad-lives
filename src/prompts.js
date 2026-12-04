@@ -70,6 +70,47 @@ ${chatContext || '无'}
 `,
 
   /**
+   * Sync Already-Appeared Female Characters from Card & Chat
+   */
+  syncAppearedFemaleNPCs: ({ characterName, description, personality, scenario, chatContext, existingNames = [] }) => `
+[System Instruction: JSON Extraction Task]
+你是一个专业的人物档案提取引擎。你的唯一任务是从给定的角色卡设定与剧情对话中，找出【所有已经实际出场或明确提及的成年女性角色】（包括主角色本人若是女性，以及所有已登场的女性配角/NPC，严禁包含男性角色）。
+【严重警告】绝不要进行角色扮演！你的回复必须且只能以 { 开始，以 } 结束的严格合法的 JSON 对象！
+
+【主角色与世界信息】
+- 主角色名: ${characterName || '未指定'}
+- 角色描述: ${description || '无'}
+- 性格背景: ${personality || '无'}
+- 场景剧情设定: ${scenario || '无'}
+- 剧情对话记录:
+${chatContext || '无'}
+
+【已收录角色（请勿重复输出）】
+${existingNames.length > 0 ? existingNames.join('、') : '暂无'}
+
+【提取要求】
+1. 仔细扫描上述所有文本，找出每一位已出场或明确提及的成年女性角色（排除已收录角色和男性角色）。
+2. 如果没有发现新的已出场女性角色，请返回空数组 \`"appearedFemaleCharacters": []\`。
+3. 必须输出严格合法的 JSON 对象：
+\`\`\`json
+{
+  "appearedFemaleCharacters": [
+    {
+      "name": "女性角色姓名",
+      "age": 22,
+      "species": "人类",
+      "occupation": "职业或身份",
+      "appearance": "外貌与气质特征简述",
+      "personalityTraits": ["性格词1", "性格词2"],
+      "background": "背景与当前状态简述",
+      "firstImpression": "与主角的关系或初印象"
+    }
+  ]
+}
+\`\`\`
+`,
+
+  /**
    * Stage 1: Generate 3 NPC Concept Candidates
    */
   generateCandidates: ({ world, existingNPCsSummary, userRequirements }) => `

@@ -56,6 +56,7 @@ export class UIController {
     this.container.querySelector('#ml-btn-extract-world')?.addEventListener('click', () => this.handleExtractWorld());
 
     // NPC Wizard button
+    this.container.querySelector('#ml-btn-sync-appeared-npcs')?.addEventListener('click', () => this.handleSyncAppearedNPCs());
     this.container.querySelector('#ml-btn-generate-wizard')?.addEventListener('click', () => this.openNPCWizard());
 
     // NPC Filter status
@@ -443,11 +444,57 @@ export class UIController {
         chatContext: chat,
       });
 
-      this.showToast('世界观档案已成功提取与构建！');
+      const npcCount = this.currentWorld?._extractedNPCsCount || 0;
+      this.showToast(npcCount > 0 ? `世界观提取成功，并自动收录 ${npcCount} 位已出场女性！` : '世界观档案已成功提取与构建！');
       await this.refresh();
     } catch (e) {
       console.error(e);
       alert('世界观提取失败: ' + e.message);
+    } finally {
+      btn.innerHTML = oldText;
+      btn.disabled = false;
+    }
+  }
+
+  async handleSyncAppearedNPCs() {
+    if (!this.currentWorld) {
+      alert('请先在【世界观】页面提取或建立一个世界观档案');
+      return;
+    }
+
+    let char = null;
+    let chat = '';
+    if (typeof SillyTavern !== 'undefined' && SillyTavern.getContext) {
+      const ctx = SillyTavern.getContext();
+      char = ctx.characters?.[ctx.characterId];
+      if (ctx.chat && Array.isArray(ctx.chat)) {
+        chat = ctx.chat.slice(-15).map(m => `${m.name}: ${m.mes}`).join('\n');
+      }
+    }
+
+    const btn = this.container.querySelector('#ml-btn-sync-appeared-npcs');
+    const oldText = btn.innerHTML;
+    btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> 正在扫描同步...';
+    btn.disabled = true;
+
+    try {
+      const res = await this.engine.syncAppearedFemaleNPCs(this.currentWorld.worldId, {
+        characterName: char?.name || '主角色',
+        description: char?.description || '',
+        personality: char?.personality || '',
+        scenario: char?.scenario || '',
+        chatContext: chat,
+      });
+
+      if (res.added.length > 0) {
+        this.showToast(`成功同步收录 ${res.added.length} 位已出场女性角色！`);
+      } else {
+        this.showToast('扫描完成，未发现新的未收录女性角色。');
+      }
+      await this.refresh();
+    } catch (e) {
+      console.error(e);
+      alert('同步已出场女性失败: ' + e.message);
     } finally {
       btn.innerHTML = oldText;
       btn.disabled = false;
