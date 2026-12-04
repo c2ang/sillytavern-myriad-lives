@@ -123,6 +123,55 @@
     <!-- 5. 设置与数据管理 -->
     <div id="ml-tab-settings" class="ml-section">
       <div class="ml-card">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
+          <h4 style="margin: 0; color: #ff7ebb;">🛡️ 破限预填充与防截断引擎 (Jailbreak & Anti-Truncation)</h4>
+          <span class="ml-tag ml-tag-pink">多轮交替预填充架构</span>
+        </div>
+        <p style="font-size: 0.82rem; color: #aaa; margin: 0 0 12px 0;">
+          融合交替多轮预填充（beforeUser / afterUser / tail）与全尺度虚构创作边界声明，彻底解决模型拒答、道德说教、格式偏离及输出截断问题，并支持截断 JSON 状态机自动补全。
+        </p>
+
+        <div class="ml-form-group" style="display: flex; align-items: center; justify-content: space-between;">
+          <label class="ml-form-label" style="margin: 0;">启用多轮破限与预填充链 (Jailbreak Chain)</label>
+          <input type="checkbox" id="ml-jb-enabled" checked style="width: 20px; height: 20px;" />
+        </div>
+
+        <div class="ml-form-group" style="display: flex; align-items: center; justify-content: space-between;">
+          <label class="ml-form-label" style="margin: 0;">破限预设模式 (Preset Mode)</label>
+          <select id="ml-jb-preset" class="ml-select" style="width: 260px;">
+            <option value="universal">通用客观中立模式 (推荐 · 防拒答)</option>
+            <option value="nsfw">全尺度成人虚构创作模式 (NSFW · 解除含蓄/说教)</option>
+            <option value="lightweight">极简极速预填充模式 (省 Token)</option>
+            <option value="custom">自定义多轮消息链 (Custom)</option>
+          </select>
+        </div>
+
+        <div class="ml-form-group" style="display: flex; align-items: center; justify-content: space-between;">
+          <label class="ml-form-label" style="margin: 0;">最大生成 Token 上限 (max_tokens · 防截断保护)</label>
+          <input type="number" id="ml-jb-max-tokens" class="ml-input" style="width: 110px;" min="1024" max="32768" step="512" value="4096" />
+        </div>
+
+        <div class="ml-form-group" style="display: flex; align-items: center; justify-content: space-between;">
+          <label class="ml-form-label" style="margin: 0;">生成采样温度 (Temperature)</label>
+          <input type="number" id="ml-jb-temperature" class="ml-input" style="width: 110px;" min="0.1" max="1.5" step="0.05" value="0.7" />
+        </div>
+
+        <div style="margin-top: 12px; border-top: 1px solid rgba(255,255,255,0.08); padding-top: 12px;">
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+            <span style="font-size: 0.85rem; color: #ddd; font-weight: 600;">破限消息链条目 (支持 {{taskType}} 变量)</span>
+            <div style="display: flex; gap: 6px;">
+              <button id="ml-btn-jb-add-item" class="ml-btn ml-btn-secondary ml-btn-sm">+ 新增条目</button>
+              <button id="ml-btn-jb-reset" class="ml-btn ml-btn-secondary ml-btn-sm">恢复默认破限</button>
+              <button id="ml-btn-jb-save" class="ml-btn ml-btn-primary ml-btn-sm">保存破限配置</button>
+            </div>
+          </div>
+          <div id="ml-jb-items-list" style="display: flex; flex-direction: column; gap: 8px; max-height: 320px; overflow-y: auto;">
+            <!-- 动态渲染破限消息链条目 -->
+          </div>
+        </div>
+      </div>
+
+      <div class="ml-card">
         <h4 style="margin: 0 0 12px 0; color: #ddd;">上下文动态注入设置</h4>
         <div class="ml-form-group" style="display: flex; align-items: center; justify-content: space-between;">
           <label class="ml-form-label" style="margin: 0;">启用人物上下文提示词动态注入</label>

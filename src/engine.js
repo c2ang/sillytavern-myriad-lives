@@ -7,6 +7,11 @@ import { PROMPTS } from './prompts.js';
 import { Validator } from './validator.js';
 import { DiversityAnalyzer } from './diversity.js';
 import { storage } from './storage.js';
+import {
+  buildJailbreakMessages,
+  repairTruncatedJSON,
+  getDefaultJailbreakConfig,
+} from './jailbreak.js';
 
 export class GenerationEngine {
   constructor(options = {}) {
@@ -44,7 +49,7 @@ export class GenerationEngine {
    * Helper: clean chat-completion generateData payload to remove character card,
    * preset custom_include_body, and forced tool_choice/tools contamination.
    */
-  sanitizeGeneratePayload(payload, messages) {
+  sanitizeGeneratePayload(payload, messages, options = {}) {
     if (!payload || typeof payload !== 'object') return payload;
     const UNSAFE_KEYS = [
       'custom_include_body',
@@ -71,6 +76,18 @@ export class GenerationEngine {
     payload.enable_web_search = false;
     payload.request_images = false;
     payload.enable_function_calling = false;
+
+    // Token limit & temperature anti-truncation protection
+    const maxTokens = (typeof options.maxTokens === 'number' && options.maxTokens > 0)
+      ? options.maxTokens
+      : (payload.max_tokens && payload.max_tokens >= 2048 ? payload.max_tokens : 4096);
+    payload.max_tokens = maxTokens;
+    payload.response_length = maxTokens;
+
+    if (typeof options.temperature === 'number') {
+      payload.temperature = options.temperature;
+    }
+
     if (Array.isArray(messages) && messages.length > 0) {
       payload.messages = messages.map(m => ({ role: m.role, content: String(m.content || '') }));
     }
@@ -78,20 +95,34 @@ export class GenerationEngine {
   }
 
   /**
-   * Helper: invoke SillyTavern LLM API or custom caller with strict prompt isolation
+   * Helper: invoke SillyTavern LLM API or custom caller with strict prompt isolation & jailbreak
    */
   async callLLM(prompt, options = {}) {
     if (this.customLLMCaller) {
       return this.customLLMCaller(prompt, options);
     }
 
+    // Retrieve Jailbreak configuration from options or persistent storage
+    let jbConfig = options.jailbreakConfig;
+    if (!jbConfig && this.storage?.getSetting) {
+      try {
+        jbConfig = await this.storage.getSetting('ml_jailbreak_config');
+      } catch (_e) { /* ignore */ }
+    }
+    if (!jbConfig) {
+      jbConfig = getDefaultJailbreakConfig();
+    }
+
+    const taskType = options.taskType || '数据提取与生成';
+    const cleanMessages = buildJailbreakMessages(taskType, prompt, jbConfig);
+    const maxTokens = options.maxTokens || jbConfig.maxTokens || 4096;
+    const temperature = options.temperature !== undefined ? options.temperature : (jbConfig.temperature || 0.7);
+    const callOpts = { ...options, maxTokens, temperature };
+
     if (typeof SillyTavern !== 'undefined' && SillyTavern.getContext) {
       const context = SillyTavern.getContext();
-      const systemPrompt = options.systemPrompt || '你是一个专业的数据结构化提取与分析助手。必须严格输出符合要求的纯 JSON 对象（以 { 开头，以 } 结尾），严禁输出任何角色扮演正文、状态栏（如 [角色状态]）或无关解释。';
-      const cleanMessages = [
-        { role: 'system', content: systemPrompt },
-        { role: 'user', content: prompt },
-      ];
+      const systemPrompt = cleanMessages.find(m => m.role === 'system')?.content
+        || '你是一个专业的数据结构化提取与分析助手。必须严格输出符合要求的纯 JSON 对象（以 { 开头，以 } 结尾），严禁输出任何角色扮演正文、状态栏（如 [角色状态]）或无关解释。';
 
       // 1. 首选：针对 chat-completions (openai/claude/custom 等主流后端) 直接构造干净的后端请求
       // 彻底绕过角色卡人设、聊天历史以及预设中的 custom_include_body / dispatch_stream_payload 工具劫持
@@ -103,7 +134,7 @@ export class GenerationEngine {
               ? main.getChatCompletionModel(main.oai_settings)
               : undefined;
             const result = await main.createGenerationParameters(main.oai_settings, model, 'quiet', cleanMessages);
-            const payload = this.sanitizeGeneratePayload({ ...(result?.generate_data || {}) }, cleanMessages);
+            const payload = this.sanitizeGeneratePayload({ ...(result?.generate_data || {}) }, cleanMessages, callOpts);
             payload.stream = false;
 
             const headers = typeof context.getRequestHeaders === 'function'
@@ -137,7 +168,7 @@ export class GenerationEngine {
         const eventType = context.eventTypes?.CHAT_COMPLETION_SETTINGS_READY;
         if (eventType && context.eventSource?.on) {
           interceptor = (generateData) => {
-            this.sanitizeGeneratePayload(generateData, cleanMessages);
+            this.sanitizeGeneratePayload(generateData, cleanMessages, callOpts);
           };
           context.eventSource.on(eventType, interceptor);
         }
@@ -168,7 +199,7 @@ export class GenerationEngine {
         const eventType = context.eventTypes?.CHAT_COMPLETION_SETTINGS_READY;
         if (eventType && context.eventSource?.on) {
           interceptor = (generateData) => {
-            this.sanitizeGeneratePayload(generateData, cleanMessages);
+            this.sanitizeGeneratePayload(generateData, cleanMessages, callOpts);
           };
           context.eventSource.on(eventType, interceptor);
         }
@@ -206,9 +237,19 @@ export class GenerationEngine {
     const candidates = [];
 
     // Scan for balanced { ... } objects first (all our prompts expect a JSON object)
+    let firstTopLevelBrace = -1;
+    let firstTopLevelBraceClosed = false;
+
     for (let i = 0; i < text.length; i++) {
       if (text[i] !== '{') continue;
-      // Quick check: a valid JSON object must have ':' and '"' inside
+      if (firstTopLevelBrace === -1) {
+        firstTopLevelBrace = i;
+      } else if (!firstTopLevelBraceClosed) {
+        // The outermost JSON object started at firstTopLevelBrace was truncated and never closed!
+        // Do not extract inner fragments like {"value": 20} as the root object; let repairTruncatedJSON close the outer object.
+        break;
+      }
+
       let depth = 0;
       let inString = false;
       let escape = false;
@@ -231,6 +272,9 @@ export class GenerationEngine {
           else if (ch === '}') {
             depth--;
             if (depth === 0) {
+              if (i === firstTopLevelBrace) {
+                firstTopLevelBraceClosed = true;
+              }
               const sub = text.substring(i, j + 1);
               if (sub.includes(':') && sub.includes('"')) {
                 candidates.push(sub);
@@ -240,6 +284,11 @@ export class GenerationEngine {
           }
         }
       }
+    }
+
+    // If the first top-level JSON object was truncated before closing, return empty so repairTruncatedJSON handles it
+    if (firstTopLevelBrace !== -1 && !firstTopLevelBraceClosed) {
+      return [];
     }
 
     // Also scan for valid JSON arrays [ { ... } ] or [ "..." ] (ignoring [角色状态] tags)
@@ -345,7 +394,14 @@ export class GenerationEngine {
       if (parsed && typeof parsed === 'object') return parsed;
     }
 
-    // 4. 诊断提示：识别是否是模型仍然输出了角色扮演状态栏而未输出 JSON
+    // 4. 截断容错修复：若模型响应在达到 max_tokens 时被截断（括号/引号未闭合），使用状态机自动补全闭合后解析
+    const repaired = repairTruncatedJSON(text);
+    if (repaired && typeof repaired === 'object') {
+      console.warn('[MyriadLives] 检测到 JSON 输出被截断，已通过状态机自动补全修复。');
+      return repaired;
+    }
+
+    // 5. 诊断提示：识别是否是模型仍然输出了角色扮演状态栏而未输出 JSON
     if (text.includes('<Status_block>') || text.includes('[角色状态]') || text.includes('当前行动：')) {
       throw new Error(
         `模型返回了角色扮演正文/状态栏而非 JSON 数据（可能受到了当前预设或角色卡格式强制指令的干扰）。请重试提取。\n模型输出片段: ${text.substring(0, 140)}...`
@@ -368,7 +424,7 @@ export class GenerationEngine {
       chatContext,
     });
 
-    const raw = await this.callLLM(prompt);
+    const raw = await this.callLLM(prompt, { taskType: '世界观与客观事实提取' });
     const parsed = this.parseJSON(raw);
 
     const worldId = `world_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
@@ -433,7 +489,7 @@ export class GenerationEngine {
       userRequirements,
     });
 
-    const raw = await this.callLLM(prompt);
+    const raw = await this.callLLM(prompt, { taskType: '女性NPC概念候选方案设计' });
     const parsed = this.parseJSON(raw);
     const candidates = parsed.candidates || (Array.isArray(parsed) ? parsed : []);
 
@@ -471,7 +527,7 @@ export class GenerationEngine {
         diversityFeedback,
       });
 
-      const raw = await this.callLLM(prompt);
+      const raw = await this.callLLM(prompt, { taskType: '深度因果全层女性角色塑造', maxTokens: 6144 });
       const parsed = this.parseJSON(raw);
 
       const npcId = `npc_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
@@ -537,7 +593,7 @@ export class GenerationEngine {
       initialMeetingScenario: initialScenario,
     });
 
-    const raw = await this.callLLM(prompt);
+    const raw = await this.callLLM(prompt, { taskType: '初识多维关系罗盘与记忆建立' });
     const parsed = this.parseJSON(raw);
 
     const relId = `rel_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
@@ -623,7 +679,7 @@ export class GenerationEngine {
       userName,
     });
 
-    const raw = await this.callLLM(prompt);
+    const raw = await this.callLLM(prompt, { taskType: '剧情纪事提取与多维关系演化评估' });
     const parsed = this.parseJSON(raw);
 
     const results = {
