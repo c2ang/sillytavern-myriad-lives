@@ -237,7 +237,7 @@ export class UIController {
             <button class="ml-btn ml-btn-secondary ml-btn-sm btn-view-npc" data-id="${npc.npcId}">
               <i class="fa-solid fa-eye"></i> 档案
             </button>
-            <select class="ml-select ml-npc-status-select" data-id="${npc.npcId}" style="width: auto; padding: 3px 6px; font-size: 0.78rem;" title="切换角色状态">
+            <select class="ml-select ml-npc-status-select" data-id="${npc.npcId}" title="切换角色状态">
               <option value="ready" ${npc.status === 'ready' ? 'selected' : ''}>待出场</option>
               <option value="introduced" ${npc.status === 'introduced' ? 'selected' : ''}>已登场</option>
               <option value="archived" ${npc.status === 'archived' ? 'selected' : ''}>已归档</option>

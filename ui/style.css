@@ -265,6 +265,28 @@
 .ml-btn-sm {
   padding: 5px 10px;
   font-size: 0.79rem;
+  height: 29px;
+  box-sizing: border-box;
+}
+
+.ml-npc-status-select {
+  width: auto;
+  height: 29px;
+  padding: 0 8px;
+  font-size: 0.79rem;
+  font-weight: 500;
+  background: rgba(42, 51, 70, 0.85);
+  color: #f3f6fb;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: var(--ml-radius-sm);
+  cursor: pointer;
+  box-sizing: border-box;
+  transition: all 0.18s ease;
+}
+
+.ml-npc-status-select:hover {
+  background: rgba(58, 70, 96, 0.95);
+  border-color: rgba(255, 126, 187, 0.45);
 }
 
 .ml-tag {
