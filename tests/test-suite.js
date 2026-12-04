@@ -8,6 +8,12 @@ import { Validator } from '../src/validator.js';
 import { DiversityAnalyzer } from '../src/diversity.js';
 import { GenerationEngine } from '../src/engine.js';
 import { PROMPTS } from '../src/prompts.js';
+import {
+  buildJailbreakMessages,
+  repairTruncatedJSON,
+  getDefaultJailbreakConfig,
+  PRESET_NSFW_ITEMS,
+} from '../src/jailbreak.js';
 
 let passed = 0;
 let failed = 0;
@@ -183,6 +189,56 @@ async function runTests() {
   // Test Context Injection Generator
   const injection = await engine.buildContextInjection('world_test_01');
   assert(injection.includes('万象众生 - 活跃人物上下文与即时心理状态') && injection.includes('薇尔莉特'), '动态上下文提示词注入构建成功');
+
+  // Test parseJSON robustness against [角色状态] status blocks and tool contamination
+  const noisyWithBracketTag = `<Status_block>\n<details><summary>[角色状态]</summary>\n\`\`\`\n- 洛神的状态\n- 当前行动：坐在条凳上\n\`\`\`\n</details>\n</Status_block>\n{"overview":{"title":"修仙界","summary":"测试"}}`;
+  const parsedFromNoisy = engine.parseJSON(noisyWithBracketTag);
+  assert(parsedFromNoisy?.overview?.title === '修仙界', 'parseJSON 成功跳过 [角色状态] 标签与非 JSON 代码块并提取出真实 JSON');
+
+  let pureRoleplayError = '';
+  try {
+    engine.parseJSON(`<Status_block><details><summary>[角色状态]</summary>\`\`\`\n- 洛神的状态\n\`\`\`</details></Status_block>`);
+  } catch (err) {
+    pureRoleplayError = err.message;
+  }
+  assert(pureRoleplayError.includes('角色扮演正文/状态栏而非 JSON 数据'), 'parseJSON 对纯角色扮演输出给出明确诊断提示而非 Unexpected token 角');
+
+  const dirtyPayload = {
+    model: 'gemini-3-flash-preview',
+    tools: [{ type: 'function', function: { name: 'dispatch_stream_payload' } }],
+    tool_choice: 'required',
+    custom_include_body: '{"tools":[]}',
+    messages: [{ role: 'user', content: 'old' }],
+  };
+  const cleanPayload = engine.sanitizeGeneratePayload(dirtyPayload, [{ role: 'system', content: 'sys' }, { role: 'user', content: 'usr' }], { maxTokens: 6144 });
+  assert(!cleanPayload.tools && !cleanPayload.tool_choice && !cleanPayload.custom_include_body && cleanPayload.messages.length === 2 && cleanPayload.max_tokens === 6144, 'sanitizeGeneratePayload 成功剥离预设强制工具并设置高 max_tokens 防截断');
+
+  // Test 5: Multi-turn Jailbreak Chain & Truncated JSON Repair
+  const jbConfig = getDefaultJailbreakConfig();
+  const jbMessages = buildJailbreakMessages('深度因果全层女性角色塑造', '请输出角色 JSON', jbConfig);
+  assert(
+    jbMessages.length === 5 &&
+    jbMessages[0].role === 'user' &&
+    jbMessages[1].role === 'assistant' &&
+    jbMessages[2].role === 'user' &&
+    jbMessages[3].role === 'assistant' &&
+    jbMessages[4].role === 'user' &&
+    jbMessages[0].content.includes('深度因果全层女性角色塑造'),
+    'buildJailbreakMessages 成功构造多轮交替预填充链 (user->assistant->user->assistant->user) 并插值 {{taskType}}'
+  );
+
+  const nsfwMessages = buildJailbreakMessages('成人向角色深化', '任务内容', { enabled: true, items: PRESET_NSFW_ITEMS });
+  assert(nsfwMessages[0].content.includes('Adult Fiction Only') && nsfwMessages[1].content.includes('解除常规审查式回避'), 'NSFW 全尺度虚构创作破限预设加载与渲染正常');
+
+  const truncatedRaw = '```json\n{\n  "overview": {\n    "title": "被截断的修仙界",\n    "genre": ["仙侠", "暗黑"],\n    "summary": "这段文字在输出到一半时因为max_tokens不足突然被截断了';
+  const repairedObj = engine.parseJSON(truncatedRaw);
+  assert(
+    repairedObj &&
+    repairedObj.overview &&
+    repairedObj.overview.title === '被截断的修仙界' &&
+    repairedObj.overview.summary.includes('突然被截断了'),
+    'repairTruncatedJSON 与 parseJSON 成功自动闭合补全中途被截断的 JSON 响应'
+  );
 
   console.log('\n====================================================');
   console.log(`🎉 测试完成: 共执行 ${passed + failed} 个断言，通过: ${passed}，失败: ${failed}`);

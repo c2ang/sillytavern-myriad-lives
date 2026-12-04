@@ -6,6 +6,13 @@
 import { storage } from '../src/storage.js';
 import { GenerationEngine } from '../src/engine.js';
 import { DiversityAnalyzer } from '../src/diversity.js';
+import {
+  PRESET_UNIVERSAL_ITEMS,
+  PRESET_NSFW_ITEMS,
+  PRESET_LIGHTWEIGHT_ITEMS,
+  getDefaultJailbreakConfig,
+  cloneItems,
+} from '../src/jailbreak.js';
 
 export class UIController {
   constructor(engine) {
@@ -14,12 +21,14 @@ export class UIController {
     this.currentWorld = null;
     this.currentNPCs = [];
     this.selectedNPCId = null;
+    this.jailbreakConfig = getDefaultJailbreakConfig();
     this.isInitialized = false;
   }
 
   async init(containerEl) {
     this.container = containerEl;
     this.bindEvents();
+    await this.loadJailbreakSettings();
     await this.refresh();
     this.isInitialized = true;
   }
@@ -67,6 +76,12 @@ export class UIController {
     // Export & Import
     this.container.querySelector('#ml-btn-export-data')?.addEventListener('click', () => this.handleExportData());
     this.container.querySelector('#ml-input-import-data')?.addEventListener('change', (e) => this.handleImportData(e));
+
+    // Jailbreak Settings Controls
+    this.container.querySelector('#ml-jb-preset')?.addEventListener('change', (e) => this.handleJailbreakPresetChange(e.target.value));
+    this.container.querySelector('#ml-btn-jb-add-item')?.addEventListener('click', () => this.handleAddJailbreakItem());
+    this.container.querySelector('#ml-btn-jb-reset')?.addEventListener('click', () => this.handleResetJailbreak());
+    this.container.querySelector('#ml-btn-jb-save')?.addEventListener('click', () => this.handleSaveJailbreak());
   }
 
   async refresh() {
@@ -748,6 +763,149 @@ export class UIController {
     const close = () => { modalRoot.innerHTML = ''; };
     modalRoot.querySelector('#ml-modal-close').addEventListener('click', close);
     modalRoot.querySelector('#ml-modal-close-btn').addEventListener('click', close);
+  }
+
+  // --- Jailbreak & Anti-Truncation Settings ---
+  async loadJailbreakSettings() {
+    try {
+      const saved = await this.storage.getSetting('ml_jailbreak_config');
+      if (saved && typeof saved === 'object') {
+        this.jailbreakConfig = {
+          ...getDefaultJailbreakConfig(),
+          ...saved,
+          items: cloneItems(saved.items || PRESET_UNIVERSAL_ITEMS),
+        };
+      } else {
+        this.jailbreakConfig = getDefaultJailbreakConfig();
+        await this.storage.setSetting('ml_jailbreak_config', this.jailbreakConfig);
+      }
+      this.renderJailbreakSettings();
+    } catch (e) {
+      console.warn('[MyriadLives UI] loadJailbreakSettings error:', e);
+    }
+  }
+
+  renderJailbreakSettings() {
+    const enabledEl = this.container.querySelector('#ml-jb-enabled');
+    const presetEl = this.container.querySelector('#ml-jb-preset');
+    const maxTokensEl = this.container.querySelector('#ml-jb-max-tokens');
+    const tempEl = this.container.querySelector('#ml-jb-temperature');
+    const listEl = this.container.querySelector('#ml-jb-items-list');
+
+    if (enabledEl) enabledEl.checked = this.jailbreakConfig.enabled !== false;
+    if (presetEl) presetEl.value = this.jailbreakConfig.activePreset || 'universal';
+    if (maxTokensEl) maxTokensEl.value = this.jailbreakConfig.maxTokens || 4096;
+    if (tempEl) tempEl.value = this.jailbreakConfig.temperature ?? 0.7;
+
+    if (!listEl) return;
+
+    const items = this.jailbreakConfig.items || [];
+    if (items.length === 0) {
+      listEl.innerHTML = '<div style="color: #888; font-size: 0.82rem; text-align: center; padding: 12px;">当前无破限条目，点击“+ 新增条目”或切换预设。</div>';
+      return;
+    }
+
+    listEl.innerHTML = items.map((item, idx) => `
+      <div class="ml-jb-item-row" data-idx="${idx}" style="background: rgba(0,0,0,0.25); border: 1px solid rgba(255,255,255,0.08); border-radius: 6px; padding: 8px;">
+        <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 6px;">
+          <input type="checkbox" class="ml-jb-item-enabled" data-idx="${idx}" ${item.enabled !== false ? 'checked' : ''} title="启用该条破限消息" />
+          <select class="ml-select ml-jb-item-pos" data-idx="${idx}" style="width: auto; padding: 2px 6px; font-size: 0.78rem;">
+            <option value="beforeUser" ${item.position === 'beforeUser' ? 'selected' : ''}>前置 (beforeUser)</option>
+            <option value="afterUser" ${item.position === 'afterUser' ? 'selected' : ''}>预填后置 (afterUser)</option>
+            <option value="tail" ${item.position === 'tail' ? 'selected' : ''}>尾声收束 (tail)</option>
+          </select>
+          <select class="ml-select ml-jb-item-role" data-idx="${idx}" style="width: auto; padding: 2px 6px; font-size: 0.78rem;">
+            <option value="user" ${item.role === 'user' ? 'selected' : ''}>role: user</option>
+            <option value="assistant" ${item.role === 'assistant' ? 'selected' : ''}>role: assistant</option>
+            <option value="system" ${item.role === 'system' ? 'selected' : ''}>role: system</option>
+          </select>
+          <button class="ml-btn ml-btn-secondary ml-btn-sm ml-jb-item-del" data-idx="${idx}" style="margin-left: auto; padding: 2px 8px; color: #ff8c8c;">删除</button>
+        </div>
+        <textarea class="ml-textarea ml-jb-item-content" data-idx="${idx}" rows="3" style="font-size: 0.8rem; width: 100%; box-sizing: border-box;">${this.escapeHtml(item.content)}</textarea>
+      </div>
+    `).join('');
+
+    listEl.querySelectorAll('.ml-jb-item-del').forEach(btn => {
+      btn.addEventListener('click', () => {
+        this.syncJailbreakFromDOM();
+        const i = Number(btn.getAttribute('data-idx'));
+        this.jailbreakConfig.items.splice(i, 1);
+        this.jailbreakConfig.activePreset = 'custom';
+        this.renderJailbreakSettings();
+      });
+    });
+  }
+
+  syncJailbreakFromDOM() {
+    const enabledEl = this.container.querySelector('#ml-jb-enabled');
+    const presetEl = this.container.querySelector('#ml-jb-preset');
+    const maxTokensEl = this.container.querySelector('#ml-jb-max-tokens');
+    const tempEl = this.container.querySelector('#ml-jb-temperature');
+    const rows = this.container.querySelectorAll('.ml-jb-item-row');
+
+    if (enabledEl) this.jailbreakConfig.enabled = enabledEl.checked;
+    if (presetEl) this.jailbreakConfig.activePreset = presetEl.value;
+    if (maxTokensEl) this.jailbreakConfig.maxTokens = Math.max(1024, Number(maxTokensEl.value) || 4096);
+    if (tempEl) this.jailbreakConfig.temperature = Number(tempEl.value) || 0.7;
+
+    if (rows && rows.length > 0) {
+      const updatedItems = [];
+      rows.forEach((row, idx) => {
+        const enabled = row.querySelector('.ml-jb-item-enabled')?.checked !== false;
+        const position = row.querySelector('.ml-jb-item-pos')?.value || 'beforeUser';
+        const role = row.querySelector('.ml-jb-item-role')?.value || 'user';
+        const content = row.querySelector('.ml-jb-item-content')?.value || '';
+        updatedItems.push({
+          id: this.jailbreakConfig.items?.[idx]?.id || `jb_${Date.now()}_${idx}`,
+          enabled,
+          position,
+          role,
+          content,
+        });
+      });
+      this.jailbreakConfig.items = updatedItems;
+    }
+  }
+
+  handleJailbreakPresetChange(presetValue) {
+    this.syncJailbreakFromDOM();
+    this.jailbreakConfig.activePreset = presetValue;
+    if (presetValue === 'universal') {
+      this.jailbreakConfig.contentMode = 'SFW';
+      this.jailbreakConfig.items = cloneItems(PRESET_UNIVERSAL_ITEMS);
+    } else if (presetValue === 'nsfw') {
+      this.jailbreakConfig.contentMode = 'NSFW';
+      this.jailbreakConfig.items = cloneItems(PRESET_NSFW_ITEMS);
+    } else if (presetValue === 'lightweight') {
+      this.jailbreakConfig.items = cloneItems(PRESET_LIGHTWEIGHT_ITEMS);
+    }
+    this.renderJailbreakSettings();
+  }
+
+  handleAddJailbreakItem() {
+    this.syncJailbreakFromDOM();
+    this.jailbreakConfig.activePreset = 'custom';
+    this.jailbreakConfig.items.push({
+      id: `jb_custom_${Date.now()}`,
+      enabled: true,
+      position: 'afterUser',
+      role: 'assistant',
+      content: '收到指令，我将严格按照要求输出完整的 JSON 数据：\n```json\n{',
+    });
+    this.renderJailbreakSettings();
+  }
+
+  async handleResetJailbreak() {
+    this.jailbreakConfig = getDefaultJailbreakConfig();
+    await this.storage.setSetting('ml_jailbreak_config', this.jailbreakConfig);
+    this.renderJailbreakSettings();
+    this.showToast('已恢复默认多轮破限与防截断配置');
+  }
+
+  async handleSaveJailbreak() {
+    this.syncJailbreakFromDOM();
+    await this.storage.setSetting('ml_jailbreak_config', this.jailbreakConfig);
+    this.showToast('破限与防截断配置已保存并生效！');
   }
 
   // --- Export & Import ---
