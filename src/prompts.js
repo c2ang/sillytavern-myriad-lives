@@ -25,7 +25,8 @@ ${chatContext || '无'}
 【提取要求】
 1. 梳理世界的时代背景、题材流派、社会结构、主要种族、派系阵营、力量/科技体系、地理环境与文化禁忌。
 2. 提取至少 5-10 条世界已知事实（Facts），标注置信度（confirmed=已确认, inferred=合理推断, contradictory=存在矛盾）。
-3. 必须输出严格合法的 JSON 对象。不添加任何额外闲聊、角色状态描述或 markdown 包装以外的文字。你的回答必须且只能以 { 开始，以 } 结束：
+3. 梳理在主角色卡、世界书或最近剧情对话中【已经实际出场或明确提及的成年女性角色】（包含主角色本人若是女性，以及所有已登场的女性配角/NPC，严禁包含男性角色），提取她们的基础档案放入 appearedFemaleCharacters 数组中（若确实无已出场女性则为空数组 []）。
+4. 必须输出严格合法的 JSON 对象。不添加任何额外闲聊、角色状态描述或 markdown 包装以外的文字。你的回答必须且只能以 { 开始，以 } 结束：
 \`\`\`json
 {
   "overview": {
@@ -50,6 +51,18 @@ ${chatContext || '无'}
       "content": "具体客观事实描述",
       "confidence": "confirmed",
       "lockedByUser": false
+    }
+  ],
+  "appearedFemaleCharacters": [
+    {
+      "name": "已出场女性角色姓名",
+      "age": 22,
+      "species": "人类",
+      "occupation": "职业或身份",
+      "appearance": "外貌与气质特征简述",
+      "personalityTraits": ["性格词1", "性格词2"],
+      "background": "背景与当前状态简述",
+      "firstImpression": "与主角的关系或初印象"
     }
   ]
 }

@@ -470,6 +470,109 @@ export class GenerationEngine {
     }
 
     await this.storage.saveWorld(worldProfile);
+
+    // Automatically register any already-appeared female characters from the card/chat into the NPC list
+    const appearedChars = Array.isArray(parsed.appearedFemaleCharacters) ? parsed.appearedFemaleCharacters : [];
+    const registeredNPCs = [];
+    if (appearedChars.length > 0) {
+      const existingNPCs = await this.storage.getNPCsByWorld(worldId);
+      const existingNames = new Set(existingNPCs.map(n => (n.identity?.name || '').trim().toLowerCase()));
+
+      for (const ch of appearedChars) {
+        const charName = (ch?.name || '').trim();
+        if (!charName || existingNames.has(charName.toLowerCase())) continue;
+        existingNames.add(charName.toLowerCase());
+
+        const rawAge = typeof ch.age === 'number' ? ch.age : parseInt(ch.age, 10);
+        const safeAge = (!isNaN(rawAge) && rawAge >= 18) ? rawAge : 22;
+
+        const npcId = `npc_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
+        const npcProfile = {
+          schemaVersion: 1,
+          npcId,
+          worldId,
+          status: 'introduced',
+          identity: {
+            name: charName,
+            aliases: [],
+            gender: 'female',
+            age: {
+              value: safeAge,
+              unit: 'years',
+              adultConfirmed: true,
+              notes: '原卡/剧情已出场成年女性',
+            },
+            species: ch.species || '人类',
+            occupation: ch.occupation || '剧情人物',
+            socialRole: ch.occupation || '已出场角色',
+            factionIds: [],
+          },
+          appearance: {
+            summary: ch.appearance || '已在剧情中登场的女性角色',
+            features: [],
+            clothing: '',
+            distinctiveMarks: [],
+          },
+          worldContext: {
+            origin: worldProfile.overview?.title || '当前世界',
+            background: ch.background || '已在主角色卡或当前对话中出场',
+            abilities: [],
+            knowledgeScope: [],
+            culturalTraits: [],
+            constraints: [],
+          },
+          personality: {
+            traits: Array.isArray(ch.personalityTraits) && ch.personalityTraits.length > 0 ? ch.personalityTraits : ['独立', '鲜活'],
+            dimensions: { extraversion: 50, neuroticism: 45, conscientiousness: 60, agreeableness: 55, openness: 60 },
+            values: [],
+            strengths: [],
+            weaknesses: [],
+            defenseMechanisms: ['保持观察'],
+            contradictions: [],
+            selfImage: '',
+            hiddenMotivations: [],
+          },
+          desiresAndBoundaries: {
+            goals: [],
+            emotionalNeeds: [],
+            intimacyPreferences: [],
+            boundaries: { willing: [], conditional: [], refused: [] },
+            consentNotes: '',
+          },
+          behavior: {
+            speechStyle: '',
+            vocabulary: [],
+            gestures: [],
+            reactionPatterns: [],
+          },
+          history: {
+            originStory: ch.background || '原卡/剧情已出场角色',
+            formativeEvents: [],
+            importantRelationships: ch.firstImpression ? [ch.firstImpression] : [],
+          },
+          agency: {
+            shortTermGoals: [],
+            longTermGoals: [],
+            plans: [],
+            secrets: [],
+            independentActivities: [],
+          },
+          knowledge: {
+            knownFacts: [],
+            unknownFacts: [],
+            misbeliefs: [],
+          },
+          createdAt: new Date().toISOString(),
+          updatedAt: new Date().toISOString(),
+          lastSeenAt: new Date().toISOString(),
+        };
+
+        await this.storage.saveNPC(npcProfile);
+        registeredNPCs.push(npcProfile);
+      }
+    }
+
+    worldProfile._extractedNPCsCount = registeredNPCs.length;
     return worldProfile;
   }
 
