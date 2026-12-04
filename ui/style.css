@@ -263,18 +263,23 @@
 }
 
 .ml-btn-sm {
-  padding: 5px 10px;
+  padding: 0 10px;
   font-size: 0.79rem;
   height: 29px;
+  line-height: 1;
+  margin: 0;
   box-sizing: border-box;
 }
 
-.ml-npc-status-select {
+.ml-select.ml-npc-status-select {
   width: auto;
   height: 29px;
   padding: 0 8px;
+  margin: 0;
   font-size: 0.79rem;
   font-weight: 500;
+  line-height: 27px;
+  vertical-align: middle;
   background: rgba(42, 51, 70, 0.85);
   color: #f3f6fb;
   border: 1px solid rgba(255, 255, 255, 0.12);
@@ -284,7 +289,7 @@
   transition: all 0.18s ease;
 }
 
-.ml-npc-status-select:hover {
+.ml-select.ml-npc-status-select:hover {
   background: rgba(58, 70, 96, 0.95);
   border-color: rgba(255, 126, 187, 0.45);
 }
