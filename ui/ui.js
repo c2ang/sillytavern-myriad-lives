@@ -233,13 +233,15 @@ export class UIController {
             <b>底线拒绝:</b> ${this.escapeHtml(npc.desiresAndBoundaries?.boundaries?.refused?.join(' / ') || '未知')}
           </div>
 
-          <div style="margin-top: auto; display: flex; gap: 6px; justify-content: flex-end; padding-top: 8px; border-top: 1px solid rgba(255,255,255,0.06);">
+          <div style="margin-top: auto; display: flex; gap: 6px; justify-content: flex-end; align-items: center; padding-top: 8px; border-top: 1px solid rgba(255,255,255,0.06);">
             <button class="ml-btn ml-btn-secondary ml-btn-sm btn-view-npc" data-id="${npc.npcId}">
               <i class="fa-solid fa-eye"></i> 档案
             </button>
-            <button class="ml-btn ml-btn-secondary ml-btn-sm btn-toggle-status" data-id="${npc.npcId}">
-              ${npc.status === 'ready' ? '设为登场' : '待命'}
-            </button>
+            <select class="ml-select ml-npc-status-select" data-id="${npc.npcId}" style="width: auto; padding: 3px 6px; font-size: 0.78rem;" title="切换角色状态">
+              <option value="ready" ${npc.status === 'ready' ? 'selected' : ''}>待出场</option>
+              <option value="introduced" ${npc.status === 'introduced' ? 'selected' : ''}>已登场</option>
+              <option value="archived" ${npc.status === 'archived' ? 'selected' : ''}>已归档</option>
+            </select>
             <button class="ml-btn ml-btn-danger ml-btn-sm btn-delete-npc" data-id="${npc.npcId}">
               <i class="fa-solid fa-trash"></i>
             </button>
@@ -256,13 +258,15 @@ export class UIController {
       });
     });
 
-    container.querySelectorAll('.btn-toggle-status').forEach(btn => {
-      btn.addEventListener('click', async (e) => {
+    container.querySelectorAll('.ml-npc-status-select').forEach(sel => {
+      sel.addEventListener('change', async (e) => {
         const id = e.currentTarget.getAttribute('data-id');
+        const newStatus = e.currentTarget.value;
         const npc = this.currentNPCs.find(n => n.npcId === id);
-        if (npc) {
-          npc.status = npc.status === 'ready' ? 'introduced' : 'ready';
+        if (npc && npc.status !== newStatus) {
+          npc.status = newStatus;
           await this.storage.saveNPC(npc);
+          this.showToast(`已将 [${npc.identity.name}] 状态切换为：${newStatus === 'ready' ? '待出场' : (newStatus === 'introduced' ? '已登场' : '已归档')}`);
           await this.refresh();
         }
       });
